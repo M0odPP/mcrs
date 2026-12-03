@@ -31,6 +31,7 @@ use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MinimumAttackCharge;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::MobEffectSet;
 use mcrs_minecraft_item_component::MobEffectTagId;
@@ -130,7 +131,15 @@ impl Names {
             NameTable::EntityTypeTag => indexed(&["skeletons"]),
             NameTable::DamageType => vec![(21, "in_fire"), (24, "lava")],
             NameTable::DamageTypeTag => indexed(&["bypasses_shield"]),
-            NameTable::MobEffect => indexed(&["speed", "slowness", "haste"]),
+            NameTable::MobEffect => [
+                indexed(&["speed", "slowness", "haste"]),
+                vec![
+                    (9, "regeneration"),
+                    (11, "fire_resistance"),
+                    (21, "absorption"),
+                ],
+            ]
+            .concat(),
             NameTable::MobEffectTag => indexed(&["harmful_effects"]),
             NameTable::Potion => indexed(&["water"]),
             NameTable::TrimMaterial => indexed(&["amethyst"]),
@@ -994,11 +1003,12 @@ struct PlainValue {
     wire: Option<String>,
 }
 
-const DECODED_PLAIN: [&str; 33] = [
+const DECODED_PLAIN: [&str; 34] = [
     "max_stack_size",
     "max_damage",
     "damage",
     "unbreakable",
+    "minimum_attack_charge",
     "repair_cost",
     "rarity",
     "attack_animation",
@@ -1117,7 +1127,11 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
         assert_same_component(&value.kind, &wire(read.as_ref()), &bare, header.len());
         decoded += 1;
     }
-    assert_eq!((decoded, kept), (114, 72));
+    assert_eq!(
+        (decoded, kept),
+        (119, 67),
+        "decoded and kept plain wire component counts"
+    );
 }
 
 #[derive(Deserialize)]
@@ -1849,6 +1863,25 @@ fn hidden_effect_depth_enforces_512_in_wire_form_and_round_trips_mob_effect_tag(
     assert_eq!(
         decoded_tag, tagged,
         "MobEffectSet::Tag should round-trip through wire"
+    );
+
+    let charge_error = WireError::OutOfRange(BuiltinKey::MinimumAttackCharge);
+    for invalid_hex in ["80000000", "3fc00000", "7fc00000"] {
+        let decoded = read_all(
+            &with_one_component("minimum_attack_charge", invalid_hex),
+            read_wire,
+        );
+        assert_eq!(
+            decoded,
+            Err(charge_error),
+            "wire read rejects invalid minimum attack charge {invalid_hex}"
+        );
+    }
+    let invalid_stack = stack(STONE, 1).set(MinimumAttackCharge(1.5));
+    assert_eq!(
+        write_wire(Some(&invalid_stack), &Names, &mut Vec::new()),
+        Err(charge_error),
+        "wire write rejects out-of-range minimum attack charge"
     );
 }
 

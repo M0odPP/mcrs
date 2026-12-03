@@ -44,6 +44,7 @@ use mcrs_minecraft_item_component::DamageReduction;
 use mcrs_minecraft_item_component::DamageTypeId;
 use mcrs_minecraft_item_component::DamageTypeSet;
 use mcrs_minecraft_item_component::DamageTypeTagId;
+use mcrs_minecraft_item_component::DeathProtection;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
@@ -81,6 +82,7 @@ use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MinimumAttackCharge;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::MobEffectSet;
 use mcrs_minecraft_item_component::MobEffectTagId;
@@ -483,6 +485,11 @@ fn read_flat_value<L: NameLookup>(
             Builtin::InteractAnimation(InteractAnimation(reader.swing_animation(tag)?))
         }
         BuiltinKey::Weapon => Builtin::Weapon(reader.weapon(tag)?),
+        BuiltinKey::MinimumAttackCharge => Builtin::MinimumAttackCharge(
+            MinimumAttackCharge::new(reader.float(tag)?)
+                .ok_or(SavedError::OutOfRange(component))?,
+        ),
+        BuiltinKey::DeathProtection => Builtin::DeathProtection(reader.death_protection(tag)?),
         BuiltinKey::UseEffects => Builtin::UseEffects(reader.use_effects(tag)?),
         BuiltinKey::UseCooldown => Builtin::UseCooldown(reader.use_cooldown(tag)?),
         BuiltinKey::BlocksAttacks => Builtin::BlocksAttacks(reader.blocks_attacks(tag)?),
@@ -1495,6 +1502,13 @@ impl<L: NameLookup> Reader<'_, L> {
         Ok(Weapon {
             item_damage_per_attack,
             disable_blocking_for_seconds,
+        })
+    }
+
+    fn death_protection(&self, tag: &NbtTag) -> Result<DeathProtection, SavedError> {
+        let map = self.map(tag)?;
+        Ok(DeathProtection {
+            death_effects: self.listed(map, "death_effects", Self::consume_effect)?,
         })
     }
 

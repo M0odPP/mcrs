@@ -10,6 +10,7 @@ use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::DeathProtection;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
@@ -18,6 +19,7 @@ use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MinimumAttackCharge;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
@@ -255,4 +257,39 @@ fn weapon_equality_distinguishes_signed_zero() {
     };
     assert_ne!(pos, neg, "Weapon equality must distinguish signed zero");
     assert_eq!(Weapon::new(), pos, "Weapon::new defaults match 1 / 0.0");
+}
+
+#[test]
+fn minimum_attack_charge_and_death_protection_rules() {
+    for value in [0.0_f32, 0.5, 1.0] {
+        assert_eq!(
+            MinimumAttackCharge::new(value),
+            Some(MinimumAttackCharge(value)),
+            "unit charge {value} should be accepted"
+        );
+    }
+    for value in [-0.0_f32, -0.5, 1.5, f32::NAN, f32::INFINITY] {
+        assert_eq!(
+            MinimumAttackCharge::new(value),
+            None,
+            "invalid charge {value:?} should be rejected"
+        );
+    }
+    assert_relation(
+        "charge signed zeros",
+        &MinimumAttackCharge(0.0),
+        &MinimumAttackCharge(-0.0),
+        false,
+    );
+    assert_relation(
+        "charge NaN payloads",
+        &MinimumAttackCharge(f32::from_bits(QUIET_NAN)),
+        &MinimumAttackCharge(f32::from_bits(NEGATIVE_NAN_WITH_PAYLOAD)),
+        true,
+    );
+    let empty_totem = DeathProtection::new();
+    assert!(
+        empty_totem.death_effects.is_empty() && empty_totem == DeathProtection::default(),
+        "DeathProtection::new creates empty default effects"
+    );
 }

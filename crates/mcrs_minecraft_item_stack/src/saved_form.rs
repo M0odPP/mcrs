@@ -26,6 +26,7 @@ use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DamageReduction;
 use mcrs_minecraft_item_component::DamageTypeId;
 use mcrs_minecraft_item_component::DamageTypeSet;
+use mcrs_minecraft_item_component::DeathProtection;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectDetails;
 use mcrs_minecraft_item_component::EffectInstance;
@@ -52,6 +53,7 @@ use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MinimumAttackCharge;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::MobEffectSet;
 use mcrs_minecraft_item_component::ModifierDisplay;
@@ -238,6 +240,8 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::AttackAnimation(AttackAnimation(swing))
         | Builtin::InteractAnimation(InteractAnimation(swing)) => walk.swing_animation(sink, swing),
         Builtin::Weapon(weapon) => walk.weapon(sink, weapon),
+        Builtin::MinimumAttackCharge(MinimumAttackCharge(charge)) => walk.charge(sink, *charge),
+        Builtin::DeathProtection(protection) => walk.death_protection(sink, protection),
         Builtin::UseEffects(effects) => walk.use_effects(sink, effects),
         Builtin::UseCooldown(cooldown) => walk.use_cooldown(sink, cooldown),
         Builtin::BlocksAttacks(blocks) => walk.blocks_attacks(sink, blocks),
@@ -1229,6 +1233,23 @@ impl<L: NameLookup> Walk<'_, L> {
             Field::optional("item_damage_per_attack", item_damage_per_attack),
             Field::optional("disable_blocking_for_seconds", disable_blocking_for_seconds),
         ]))
+    }
+
+    fn charge<S: SavedSink>(&self, sink: &S, value: f32) -> Result<S::Node, Fault> {
+        is_unit_float(value)
+            .then(|| sink.leaf(Leaf::Float(value)))
+            .ok_or(Fault::OutOfRange(self.component))
+    }
+
+    fn death_protection<S: SavedSink>(
+        &self,
+        sink: &mut S,
+        protection: &DeathProtection,
+    ) -> Result<S::Node, Fault> {
+        let effects = listed(sink, &protection.death_effects, |sink, entry| {
+            self.consume_effect(sink, entry)
+        })?;
+        Ok(sink.fields([Field::optional("death_effects", effects)]))
     }
 
     fn use_effects<S: SavedSink>(&self, sink: &S, effects: &UseEffects) -> Result<S::Node, Fault> {

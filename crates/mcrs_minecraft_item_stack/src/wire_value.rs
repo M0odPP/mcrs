@@ -41,6 +41,7 @@ use mcrs_minecraft_item_component::DamageReduction;
 use mcrs_minecraft_item_component::DamageTypeId;
 use mcrs_minecraft_item_component::DamageTypeSet;
 use mcrs_minecraft_item_component::DamageTypeTagId;
+use mcrs_minecraft_item_component::DeathProtection;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
@@ -76,6 +77,7 @@ use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MinimumAttackCharge;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::MobEffectSet;
 use mcrs_minecraft_item_component::MobEffectTagId;
@@ -276,6 +278,12 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Weapon => Builtin::Weapon(Weapon {
             item_damage_per_attack: reader.var_int(input)?,
             disable_blocking_for_seconds: f32::from_be_bytes(reader.bytes(input)?),
+        }),
+        BuiltinKey::MinimumAttackCharge => {
+            Builtin::MinimumAttackCharge(MinimumAttackCharge(reader.float(input)?))
+        }
+        BuiltinKey::DeathProtection => Builtin::DeathProtection(DeathProtection {
+            death_effects: reader.list(input, Reader::consume_effect)?,
         }),
         BuiltinKey::UseEffects => Builtin::UseEffects(UseEffects {
             can_sprint: reader.boolean(input)?,
@@ -1135,6 +1143,12 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::Weapon(weapon) => {
             put_var_int(output, weapon.item_damage_per_attack);
             output.extend_from_slice(&weapon.disable_blocking_for_seconds.to_be_bytes());
+        }
+        Builtin::MinimumAttackCharge(MinimumAttackCharge(charge)) => {
+            output.extend_from_slice(&charge.to_be_bytes());
+        }
+        Builtin::DeathProtection(protection) => {
+            writer.list(&protection.death_effects, output, Writer::consume_effect)?;
         }
         Builtin::UseEffects(effects) => {
             put_boolean(output, effects.can_sprint);

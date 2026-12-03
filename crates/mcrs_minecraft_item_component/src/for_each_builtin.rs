@@ -55,6 +55,8 @@ macro_rules! for_each_builtin {
             Weapon => "weapon",
             Enchantable => "enchantable",
             AdditionalTradeCost => "additional_trade_cost",
+            MinimumAttackCharge => "minimum_attack_charge",
+            DeathProtection => "death_protection",
         }
     };
 }
