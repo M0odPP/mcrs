@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_predicate::{EntityView, ItemSubject};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub enum LootContainer<'a, E> {
     Entity(E),

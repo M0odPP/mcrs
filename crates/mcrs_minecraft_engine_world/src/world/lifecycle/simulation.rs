@@ -10,6 +10,7 @@ use crate::owned_columns::{self, OwnedColumns};
 use crate::world::dimension::InDimension;
 use crate::world::lifecycle::column_loading::ColumnLoading;
 use crate::world::lifecycle::coverage::Coverage;
+use crate::world::storage::entity_ticking::EntityTicking;
 use crate::world::storage::section::SectionIndex;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,10 +111,6 @@ impl SectionBox {
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
 pub struct BlockTicking;
-
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub struct EntityTicking;
 
 #[derive(Component, Debug, Default)]
 pub struct SectionSimulation {
@@ -250,12 +247,30 @@ fn shift_in(
     simulation.shift(
         old,
         new,
-        &loading.section_y,
+        loading.section_y(),
         owned,
         |pos, ticking, change| {
             mark(commands.reborrow(), index, pos, ticking, change);
         },
     );
+}
+
+pub(crate) fn simulation_tickets_stale(
+    distance: Res<SimulationDistance>,
+    players: Query<
+        (),
+        (
+            With<Player>,
+            Or<(
+                Changed<Transform>,
+                Changed<InDimension>,
+                Changed<SimulationTicket>,
+                Without<SimulationTicket>,
+            )>,
+        ),
+    >,
+) -> bool {
+    distance.is_changed() || !players.is_empty()
 }
 
 pub(crate) fn track_simulation_tickets(

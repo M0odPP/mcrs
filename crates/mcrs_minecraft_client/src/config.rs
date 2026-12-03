@@ -9,9 +9,10 @@ use crate::cave::CaveCull;
 use crate::options;
 use bevy::app::App;
 use bevy::ecs::resource::Resource;
-use mcrs_minecraft_client_gui::scene::{GuiConfig, GuiPlugin};
+use mcrs_minecraft_client_gui::open_start_options::StartOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE};
-use mcrs_minecraft_client_world::screen::{AccessibilityParent, Screen};
+use mcrs_minecraft_gui_scene::GuiConfig;
+use mcrs_minecraft_gui_scene::GuiScenePlugin;
 use mcrs_minecraft_render::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES, Uploads};
 
 #[cfg(not(target_family = "wasm"))]
@@ -333,33 +334,48 @@ impl Knobs {
         self.parsed("GUI_SCALE", |_| true, "expected a whole GUI scale")
     }
 
-    pub fn gui(&self) -> GuiPlugin {
-        GuiPlugin {
+    pub fn gui(&self) -> GuiScenePlugin {
+        GuiScenePlugin {
             config: GuiConfig {
                 scale: 0,
                 cursor: self.gui_cursor(),
                 frozen_ticks: self.frozen_time(),
                 advanced_tooltips: false,
             },
-            screen: self.start_screen(),
         }
     }
 
-    pub fn start_screen(&self) -> Screen {
+    #[must_use]
+    pub fn opens_inventory(&self) -> bool {
+        self.knob("SCREEN") == Some("inventory")
+    }
+
+    #[must_use]
+    pub fn opens_pause(&self) -> bool {
+        self.knob("SCREEN") == Some("pause")
+    }
+
+    #[must_use]
+    pub fn start_option_screens(&self) -> Option<StartOptions> {
         match self.knob("SCREEN") {
-            None | Some("title") => Screen::Title,
-            Some("none") => Screen::None,
-            Some("inventory") => Screen::Menu,
-            Some("pause") => Screen::Pause,
-            Some("options") => Screen::Options,
-            Some("video") => Screen::VideoSettings,
-            Some("accessibility") => Screen::AccessibilitySettings(AccessibilityParent::Options),
-            Some(other) => reject(
-                "SCREEN",
-                other,
-                "expected title, none, inventory, pause, options, video or accessibility",
-            )
-            .unwrap_or_default(),
+            Some("options") => Some(StartOptions::Options),
+            Some("video") => Some(StartOptions::VideoSettings),
+            Some("accessibility") => Some(StartOptions::AccessibilitySettings),
+            _ => None,
+        }
+    }
+
+    pub fn validate_screen(&self) {
+        match self.knob("SCREEN") {
+            None
+            | Some("title" | "inventory" | "pause" | "options" | "video" | "accessibility") => {}
+            Some(other) => {
+                reject::<()>(
+                    "SCREEN",
+                    other,
+                    "expected title, inventory, pause, options, video or accessibility",
+                );
+            }
         }
     }
 

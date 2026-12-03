@@ -1,27 +1,27 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_stack::ComponentType;
-use mcrs_minecraft_item_stack::Consumable;
-use mcrs_minecraft_item_stack::ConsumeEffect;
-use mcrs_minecraft_item_stack::CustomName;
-use mcrs_minecraft_item_stack::Damage;
-use mcrs_minecraft_item_stack::EffectDetails;
-use mcrs_minecraft_item_stack::EffectInstance;
+use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component::Consumable;
+use mcrs_minecraft_item_component::ConsumeEffect;
+use mcrs_minecraft_item_component::CustomName;
+use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::EffectDetails;
+use mcrs_minecraft_item_component::EffectInstance;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::MapDecorations;
+use mcrs_minecraft_item_component::MobEffectId;
+use mcrs_minecraft_item_component::MobEffectSet;
+use mcrs_minecraft_item_component::MobEffectTagId;
+use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::HashedStack;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::MapDecorations;
-use mcrs_minecraft_item_stack::MobEffectId;
-use mcrs_minecraft_item_stack::MobEffectSet;
-use mcrs_minecraft_item_stack::MobEffectTagId;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
-use mcrs_minecraft_item_stack::RepairCost;
-use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_stack::hash_stack;
@@ -112,7 +112,7 @@ impl NameLookup for Names {
     }
 }
 
-fn hashed(stack: Option<&ItemStack>) -> Option<HashedStack> {
+fn hashed(stack: Option<&ItemTemplate>) -> Option<HashedStack> {
     hash_stack(stack, &Names, &mut HashScratch::default()).expect("the test stack has a hash")
 }
 
@@ -241,7 +241,7 @@ fn component_type(kind: &str) -> ComponentType {
     ComponentType(u16::try_from(id).expect("the type id fits"))
 }
 
-fn stack_with(component: ComponentType, wire: &str) -> ItemStack {
+fn stack_with(component: ComponentType, wire: &str) -> ItemTemplate {
     let value = unhex(wire);
     let type_id = u8::try_from(component.0).expect("the type ids of the test are small");
     let mut frame = vec![0x01, 0x01, 0x01, 0x00, type_id];
@@ -255,7 +255,7 @@ fn stack_with(component: ComponentType, wire: &str) -> ItemStack {
 }
 
 struct SeenProfile {
-    stack: ItemStack,
+    stack: ItemTemplate,
     wire: String,
 }
 
@@ -449,7 +449,7 @@ fn a_hashed_stack_matches_a_stack_by_the_rule_of_the_specification() {
     let cases: [(
         &str,
         Option<HashedStack>,
-        Option<ItemStack>,
+        Option<ItemTemplate>,
         Result<bool, HashError>,
     ); 15] = [
         ("both empty", None, None, Ok(true)),

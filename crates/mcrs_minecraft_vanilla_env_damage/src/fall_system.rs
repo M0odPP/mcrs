@@ -4,13 +4,13 @@ use bevy_ecs::prelude::{DetectChangesMut, Local, Mut, Query, Res, ResMut, Single
 use glam::DVec3;
 use mcrs_engine_muxer::{TileKey, View};
 use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
-use mcrs_minecraft_engine::ability::PlayerFlying;
-use mcrs_minecraft_engine::bus::{self, OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::view_radius::VIEW_RADIUS;
-use mcrs_minecraft_engine::{PlayerBody, PlayerMoved, network_id};
 use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
+use mcrs_minecraft_engine_edge::VIEW_RADIUS;
 use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_player::{PlayerBody, PlayerFileState, PlayerMoved};
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerFlying,
+};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
@@ -323,10 +323,6 @@ pub(crate) fn track_horizontal_movement(
     }
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "ECS fall collection reads player motion and world tables"
-)]
 pub(crate) fn collect_fall_damage(
     dimension: Option<Single<Entity, With<Dimension>>>,
     world: WorldView,
@@ -487,10 +483,10 @@ pub(crate) fn emit_env_effects(
             && !tracking_recipients.is_empty()
             && let Ok((_, owner, _)) = listeners.get(effect.actor)
         {
-            packets.write(bus::to_target(
+            packets.write(mcrs_minecraft_engine_shared::to_target(
                 PacketTarget::PlayerSet(tracking_recipients),
                 PacketPayload::EntityEvent(ClientboundEntityEvent {
-                    entity_id: network_id::player_network_id(owner.0),
+                    entity_id: mcrs_minecraft_engine_player::player_network_id(owner.0),
                     entity_status: ClientboundEntityEvent::HONEY_SLIDE,
                 }),
             ));

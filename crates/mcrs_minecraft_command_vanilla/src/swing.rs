@@ -1,5 +1,5 @@
 use crate::entity_view::EntityView;
-use crate::select::{SelectionBuffers, SelfSource, targets_or_self};
+use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
@@ -14,9 +14,9 @@ use mcrs_minecraft_command_engine::{
     Worlds,
 };
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::player_order::SwingOrder;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_physics::{self as physics, Mob, MobChanges, MobSwing, MobSwingSpec};
+use mcrs_minecraft_engine_player::SwingOrder;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
@@ -125,27 +125,30 @@ fn resolve_params(
         Hand::Main => call.command.main,
         Hand::Off => call.command.off,
     };
-    let (hand, animation, duration) = match call.branch {
-        Branch::Default => (Hand::Main, SwingAnimationKind::Whack, DEFAULT_DURATION),
-        Branch::Hand(hand) => (hand, SwingAnimationKind::Whack, DEFAULT_DURATION),
-        Branch::Animation(hand) => (
+    Ok(match call.branch {
+        Branch::Default => SwingParams {
+            hand: Hand::Main,
+            animation: SwingAnimationKind::Whack,
+            duration: DEFAULT_DURATION,
+        },
+        Branch::Hand(hand) => SwingParams {
             hand,
-            animation_kind(context.arg(&call.invocation, branch_of(hand).animation)?),
-            DEFAULT_DURATION,
-        ),
+            animation: SwingAnimationKind::Whack,
+            duration: DEFAULT_DURATION,
+        },
+        Branch::Animation(hand) => SwingParams {
+            hand,
+            animation: animation_kind(context.arg(&call.invocation, branch_of(hand).animation)?),
+            duration: DEFAULT_DURATION,
+        },
         Branch::Duration(hand) => {
             let branch = branch_of(hand);
-            (
+            SwingParams {
                 hand,
-                animation_kind(context.arg(&call.invocation, branch.animation)?),
-                context.arg(&call.invocation, branch.duration)?,
-            )
+                animation: animation_kind(context.arg(&call.invocation, branch.animation)?),
+                duration: context.arg(&call.invocation, branch.duration)?,
+            }
         }
-    };
-    Ok(SwingParams {
-        hand,
-        animation,
-        duration,
     })
 }
 
@@ -168,6 +171,7 @@ pub(crate) fn run(
             call.command.targets,
             "argument.entity.notfound.entity",
             SelfSource::Entity,
+            DeadPlayers::Skip,
             targets,
         )?;
         let mut count: i32 = 0;

@@ -4,19 +4,23 @@ use bevy_ecs::message;
 use bevy_ecs::schedule::{self, IntoScheduleConfigs};
 use mcrs_minecraft_block::definition as block_definition;
 use mcrs_minecraft_damage as damage;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload::EntityEvent as PacketEvent};
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
 use mcrs_minecraft_engine_damage as engine_damage;
 use mcrs_minecraft_engine_item::{self as engine_item, ItemCommandsExt, StackCommandsExt};
+use mcrs_minecraft_engine_player::PlayerSignal;
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload::EntityEvent as PacketEvent,
+};
 use mcrs_minecraft_engine_world as engine_world;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::ArmourSlot;
-use mcrs_minecraft_item_stack as item_stack;
+use mcrs_minecraft_item_component as item_component;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_vanilla_durability::DurabilitySlot::{self, Armour};
 
 fn test_app() -> App {
     use engine_world::tick::TickSet::*;
-    use item_stack::*;
+    use item_component::*;
     let gear = vec![
         Builtin::MaxDamage(MaxDamage(4)),
         Builtin::Damage(Damage(0)),
@@ -35,7 +39,7 @@ fn test_app() -> App {
     if let Ok((defs, _)) = parsed {
         app.insert_resource(block_definition::Blocks(std::sync::Arc::new(defs)));
     }
-    let table = mcrs_minecraft_item_table::ItemTable::leak(vec![vec![], gear]);
+    let table = ItemTable::leak(vec![vec![], gear]);
     app.insert_resource(table);
     app.insert_resource(damage::DamageTypeRules::new([damage::DamageTags::empty()]));
     let ticks = (
@@ -69,7 +73,7 @@ fn spawn_player(app: &mut App, session_id: u64, mode: GameMode) -> Entity {
         .id()
 }
 
-fn put(app: &mut App, holder: Entity, slot: u16, stack: item_stack::ItemStack) -> Entity {
+fn put(app: &mut App, holder: Entity, slot: u16, stack: ItemStack) -> Entity {
     app.world_mut()
         .commands()
         .spawn_stack(stack)
@@ -88,7 +92,7 @@ fn extra(app: &mut App, target: Entity, slot: DurabilitySlot, amount: i32) {
 
 fn damage_of(app: &App, entity: Entity) -> Option<i32> {
     app.world()
-        .get::<item_stack::Damage>(entity)
+        .get::<item_component::Damage>(entity)
         .map(|damage| damage.0)
 }
 
@@ -150,25 +154,36 @@ fn durability_schedules_have_no_ambiguities() {
 
 #[test]
 fn extra_use_wears_breaks_deduplicates_and_respects_removed_components() {
-    use item_stack::*;
+    use item_component::*;
     let mut app = test_app();
+    let table = *app.world().resource::<ItemTable>();
     let base = ItemStack::new(Kind(1), Count::new(1).expect("count 1"));
     let [survival, breaker, victim, miner, attacker] =
         [10, 11, 30, 31, 32].map(|id| spawn_player(&mut app, id, GameMode::Survival));
     let creative = spawn_player(&mut app, 20, GameMode::Creative);
     let head = ArmourSlot::Head.index();
-    let near_break = base.clone().set(Damage(3));
+    let near_break = base.clone().set(Damage(3), &table);
     let sword = put(&mut app, survival, 0, base.clone());
     let helmet = put(&mut app, survival, head, near_break.clone());
-    let offhand = put(&mut app, survival, 40, base.clone().set(Damage(2)));
+    let offhand = put(&mut app, survival, 40, base.clone().set(Damage(2), &table));
     let doubled = put(&mut app, breaker, 0, near_break);
-    let unbreakable = put(&mut app, breaker, 40, base.clone().set(Unbreakable));
+    let unbreakable = put(&mut app, breaker, 40, base.clone().set(Unbreakable, &table));
     let creative_tool = put(&mut app, creative, 0, base.clone());
-    let no_damage = put(&mut app, victim, 0, base.clone().unset::<Damage>());
-    let no_max = put(&mut app, victim, 40, base.clone().unset::<MaxDamage>());
-    let no_equippable = put(&mut app, victim, head, base.clone().unset::<Equippable>());
-    let no_tool = put(&mut app, miner, 0, base.clone().unset::<Tool>());
-    let no_weapon = put(&mut app, attacker, 0, base.unset::<Weapon>());
+    let no_damage = put(&mut app, victim, 0, base.clone().unset::<Damage>(&table));
+    let no_max = put(
+        &mut app,
+        victim,
+        40,
+        base.clone().unset::<MaxDamage>(&table),
+    );
+    let no_equippable = put(
+        &mut app,
+        victim,
+        head,
+        base.clone().unset::<Equippable>(&table),
+    );
+    let no_tool = put(&mut app, miner, 0, base.clone().unset::<Tool>(&table));
+    let no_weapon = put(&mut app, attacker, 0, base.unset::<Weapon>(&table));
     app.world_mut().flush();
     let blocks = app.world().resource::<block_definition::Blocks>();
     let stone = blocks.default_state("minecraft:stone").expect("stone");

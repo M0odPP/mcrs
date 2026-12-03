@@ -1,11 +1,11 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
-use mcrs_minecraft_engine::block_simulation::BlockSimulationSet;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::{BlockBreakSet, ItemUsePredictionSet, UsingItem};
+use mcrs_minecraft_engine_block::{BlockBreakSet, BlockSimulationSet};
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_player::{ItemUsePredictionSet, UsingItem};
+use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
+use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_vanilla_inventory::InventorySet;
 
 use crate::ingest::{on_player_action, on_set_carried_item, on_use_item};
@@ -43,6 +43,7 @@ impl Plugin for VanillaItemUsePlugin {
                         .after(InventorySet::Input)
                         .after(BlockBreakSet),
                     ItemUseSet::Simulate
+                        .in_set(GameTickSystems)
                         .in_set(TickSet::Simulate)
                         .before(ItemUsePredictionSet),
                     ItemUseSet::Finish

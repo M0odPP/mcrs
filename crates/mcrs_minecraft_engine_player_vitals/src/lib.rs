@@ -12,6 +12,7 @@ mod respawn_players;
 mod send_health;
 mod send_kill;
 mod signal_hits;
+mod unload_dead_players;
 
 pub use death_message::DeathMessage;
 pub use player_death_set::PlayerDeathSet;

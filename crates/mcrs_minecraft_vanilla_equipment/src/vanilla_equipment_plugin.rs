@@ -12,19 +12,18 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::world::World;
 use mcrs_engine_muxer::{TileKey, View};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketTarget};
-use mcrs_minecraft_engine::loaded_client::UnloadedClient;
-use mcrs_minecraft_engine::swing::{SwingPlayer, SwingSimulateSet};
-use mcrs_minecraft_engine::view_radius::VIEW_RADIUS;
-use mcrs_minecraft_engine::{
-    BlockBreakAckSet, OwnEquipment, PlayerEquipmentDelta, PlayerEquipmentSyncSet,
-    PublishPlayerTilesSet, UseItemRequest,
-};
+use mcrs_minecraft_engine_block::BlockBreakAckSet;
+use mcrs_minecraft_engine_edge::VIEW_RADIUS;
 use mcrs_minecraft_engine_item::{
     GateQuery, HolderCommandsExt, ItemAppExt, ItemCommandsExt, Request, RequestId, RequestResult,
     RequestSource, Selected, SlotChanged, SlotPolicy, SlotRef, Slots, Stacks,
 };
+use mcrs_minecraft_engine_player::{
+    OwnEquipment, PlayerEquipmentDelta, PlayerEquipmentSyncSet, PublishPlayerTilesSet, SwingPlayer,
+    SwingSimulateSet, UnloadedClient, UseItemRequest,
+};
 use mcrs_minecraft_engine_registries::RegistryNames;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
@@ -33,10 +32,10 @@ use mcrs_minecraft_equipment::{EquipSlot, EquipmentChangeOrigin, EquipmentSlots,
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::{HOTBAR, OFF_HAND};
 use mcrs_minecraft_inventory_transaction::Filter;
-use mcrs_minecraft_item_stack::{
-    Count, Equippable, EquippableSlot, InteractAnimation, NameLookup, NameTable, SoundEventRef,
-    SwingKind, write_wire_not_empty,
+use mcrs_minecraft_item_component::{
+    Count, Equippable, EquippableSlot, InteractAnimation, SoundEventRef, SwingKind,
 };
+use mcrs_minecraft_item_stack::{self as item_stack, NameLookup, NameTable};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSound;
@@ -305,9 +304,10 @@ fn use_armour_equip(
         let old_arm = slots
             .get(usize::from(armour_idx))
             .and_then(|slot_ent| stacks.to_value(slot_ent));
-        if old_arm.as_ref().is_some_and(|old_slot| {
-            old_slot.kind == hand_stack.kind && old_slot.patch() == hand_stack.patch()
-        }) {
+        if old_arm
+            .as_ref()
+            .is_some_and(|old_slot| old_slot.same_components(&hand_stack))
+        {
             continue;
         }
         let anim = stacks
@@ -336,7 +336,7 @@ fn use_armour_equip(
                 continue;
             };
             let mut eq_stack = hand_stack;
-            eq_stack.count = one;
+            eq_stack.set_count(one);
             let spawned = commands.spawn_stack(eq_stack).id();
             *next_serial = serial.wrapping_add(1);
             requests.pending.push((serial, swing));
@@ -346,7 +346,7 @@ fn use_armour_equip(
             });
             continue;
         }
-        let request = if hand_stack.count.get() == 1 {
+        let request = if hand_stack.count().get() == 1 {
             Request::new(id).swap(hand_ref, armour_ref)
         } else if old_arm.is_none() {
             Request::new(id).split(hand_ref, armour_ref, 1)
@@ -405,9 +405,9 @@ fn encode_proto_stack(
     names: &RegistryNames<'_>,
     scratch: &mut Vec<u8>,
 ) -> Option<ProtoStack<Wire>> {
-    let item_stack = stacks.to_value(slot_ent?)?;
+    let stack = stacks.to_value(slot_ent?)?;
     scratch.clear();
-    write_wire_not_empty(&item_stack, names, scratch).ok()?;
+    item_stack::write_wire_not_empty(stack.as_template(), names, scratch).ok()?;
     let proto = ProtoStack::decode(&mut scratch.as_slice()).ok()?;
     (proto.count > 0).then_some(proto)
 }

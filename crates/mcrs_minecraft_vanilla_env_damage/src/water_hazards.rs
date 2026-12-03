@@ -1,8 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use glam::DVec3;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
+use mcrs_minecraft_engine_player::{PlayerFileState, PlayerSignal};
 use mcrs_minecraft_engine_world::world::storage::view::DimensionView;
 use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
 use mcrs_minecraft_entity_attribute::AttributeInstances;

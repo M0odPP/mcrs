@@ -3,13 +3,14 @@ use std::ops::DerefMut;
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
+use mcrs_minecraft_client_gui::hud_visibility::HudVisibility;
 use mcrs_minecraft_client_gui::sign_text::{SignQuad, span_quads};
-use mcrs_minecraft_client_gui::text::text_spans;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_render::{EntityClock, EntitySlotSystems, EntityViews};
 use mcrs_minecraft_entity_visual::{
     CameraEntity, ClientEntity, EntityLight, Motion, NameTag, SyncedData, box_height, name_text,
 };
+use mcrs_minecraft_font::text_spans;
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
@@ -220,13 +221,14 @@ fn publish<T: DerefMut<Target = NameTags>>(
         reason = "the spans and the pieces are built only for the few named entities that show a tag near the camera"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 fn sync_name_tags(
     mut assets: ResMut<TextAssets>,
     mut images: ResMut<Assets<Image>>,
     camera: Query<&GlobalTransform, With<Camera3d>>,
     clock: Option<Res<EntityClock>>,
     skins: Option<Res<ProfileSkins>>,
+    hud: Option<Res<HudVisibility>>,
     entities: Query<(
         &ClientEntity,
         &Motion,
@@ -245,6 +247,7 @@ fn sync_name_tags(
     };
     let eye = camera.translation().as_dvec3();
     let partial_tick = clock.map_or(0.0, |clock| clock.partial_tick);
+    let hud_hidden = hud.as_deref() == Some(&HudVisibility::Hidden);
     let matrix = tag_matrix(camera.rotation().as_dquat());
     let assets = &mut *assets;
     let Scratch {
@@ -273,7 +276,7 @@ fn sync_name_tags(
             hidden: data.is_invisible()
                 || views.is_some_and(|views| views.0 & EntityViews::WORLD.0 == 0),
             has_passenger: false,
-            hud_hidden: false,
+            hud_hidden,
         };
         let (Some(draw), Some(text)) = (tag_draw(&inputs), text) else {
             continue;
@@ -337,7 +340,7 @@ fn push_piece(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_client_gui::font_glyph::ImageSource;
+    use mcrs_minecraft_font::ImageSource;
 
     use super::*;
 
@@ -558,5 +561,60 @@ mod tests {
             "10 units down"
         );
         assert!((c - b - down).length() < 1e-6, "a rectangle");
+    }
+
+    #[test]
+    fn ceren_name_001_the_hidden_hud_hides_each_name_tag() {
+        use mcrs_minecraft_client_gui::hud_visibility::HudVisibilityPlugin;
+        use mcrs_minecraft_entity_visual::{NameText, Placement};
+        use mcrs_minecraft_font::{ClientLanguage, Font};
+        use mcrs_minecraft_protocol::uuid::Uuid;
+
+        let font = Font::default();
+        let (page, _, _) = GlyphPage::new(&font);
+        let mut app = App::new();
+        app.add_plugins((NameTagPlugin, HudVisibilityPlugin))
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<NameTags>()
+            .insert_resource(TextAssets {
+                font,
+                language: ClientLanguage::default(),
+                page,
+                image: Handle::default(),
+            });
+        app.world_mut().spawn((
+            Camera3d::default(),
+            GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 5.0)),
+        ));
+        app.world_mut().spawn((
+            ClientEntity {
+                network_id: 1,
+                uuid: Uuid::from_u128(1),
+                kind: EntityType::Pig,
+            },
+            Motion::new(Placement::new(DVec3::ZERO, 0.0, 0.0), DVec3::ZERO),
+            SyncedData {
+                custom_name: Some(NameText::text("Pig")),
+                name_visible: true,
+                ..SyncedData::default()
+            },
+        ));
+        let drawn = |app: &mut App| {
+            app.update();
+            app.world().resource::<NameTags>().vertices.len()
+        };
+        let press_f1 = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(KeyCode::F1);
+        };
+        assert_ne!(
+            drawn(&mut app),
+            0,
+            "a named pig near the camera shows its tag"
+        );
+        press_f1(&mut app);
+        assert_eq!(drawn(&mut app), 0, "the hidden HUD hides the tag");
     }
 }

@@ -16,15 +16,13 @@
     )
 )]
 
-mod c_comments;
 mod checks;
 mod comments;
 mod crate_map;
+mod debt;
 mod example_dependencies;
 mod git;
-mod hash_comments;
 mod keys;
-mod markup_comments;
 mod metadata;
 mod parity;
 mod scope;
@@ -48,6 +46,12 @@ fn main() -> ExitCode {
     if args == ["crate-map"] {
         return write_crate_map();
     }
+    if args == ["lint-baseline"] {
+        return write_lint_baseline();
+    }
+    if args == ["lint-driver"] {
+        return build_lint_driver();
+    }
     let trigger = match trigger::from_args(&args) {
         Ok(trigger) => trigger,
         Err(problem) => {
@@ -69,12 +73,20 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let ctx = checks::Context::new(trigger, root, base_ref(), head);
+    let ctx = checks::Context::new(trigger, root.clone(), base_ref(), head);
 
     let (mut passed, mut failed) = (0, 0);
+    let mut driver: Option<checks::Outcome> = None;
     for &check in trigger::checks(trigger) {
         let started = Instant::now();
-        let outcome = checks::run(&ctx, check);
+        let outcome = if check.compiles_workspace() {
+            match driver.get_or_insert_with(|| checks::build_lint_driver(&root)) {
+                Ok(_) => ctx.run(check),
+                Err(problem) => Err(problem.clone()),
+            }
+        } else {
+            ctx.run(check)
+        };
         let seconds = started.elapsed().as_secs_f32();
         let name = check.name();
         match outcome {
@@ -128,6 +140,30 @@ fn write_crate_map() -> ExitCode {
     match written {
         Ok(count) => {
             println!("wrote docs/crates.md with {count} crates");
+            ExitCode::SUCCESS
+        }
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn build_lint_driver() -> ExitCode {
+    match checks::root_of(Path::new(".")).and_then(|root| checks::build_lint_driver(&root)) {
+        Ok(_) => ExitCode::SUCCESS,
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn write_lint_baseline() -> ExitCode {
+    let written = checks::root_of(Path::new(".")).and_then(|root| debt::write(&root));
+    match written {
+        Ok(summary) => {
+            println!("wrote the lint baseline: {summary}");
             ExitCode::SUCCESS
         }
         Err(problem) => {

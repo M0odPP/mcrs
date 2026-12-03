@@ -8,29 +8,31 @@ use bevy_ecs::schedule::{LogLevel, ScheduleBuildSettings, Schedules, SingleThrea
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::loaded_client::UnloadedClient;
-use mcrs_minecraft_engine::persisted_registry::{PersistedRegistry, PersistedSnapshot};
-use mcrs_minecraft_engine::player_sprinting::PlayerSprinting;
-use mcrs_minecraft_engine::player_state::{Effect, PlayerFileState};
-use mcrs_minecraft_engine::{LivingFlags, UsingItem};
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_item::{
     ItemCommandsExt, ItemPersistencePlugin, ItemPlugin, ItemSet, Selected, Slots, StackCommandsExt,
 };
+use mcrs_minecraft_engine_player::{
+    Effect, LivingFlags, LoadedClientPlugin, PlayerFileState, PlayerSprinting, PlayerSwingPlugin,
+    UnloadedClient, UsingItem,
+};
 use mcrs_minecraft_engine_registries::test_item_table;
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PersistedRegistry, PersistedSnapshot,
+};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::world::dimension::DimensionPlugin;
+use mcrs_minecraft_engine_world::world::dimension_plugin::DimensionPlugin;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_player::OFF_HAND;
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{
-    Consumable, ConsumeEffect, Count, ItemComponent, ItemStack, Kind, UseAnimation,
+use mcrs_minecraft_item_component::{
+    Consumable, ConsumeEffect, Count, ItemComponent, Kind, UseAnimation,
 };
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::packets::table::Row;
@@ -71,8 +73,8 @@ fn setup_app() -> App {
             InventoryPersistencePlugin,
             ItemPlugin::default(),
             VanillaInventoryPlugin,
-            mcrs_minecraft_engine::loaded_client::LoadedClientPlugin,
-            mcrs_minecraft_engine::swing::PlayerSwingPlugin,
+            LoadedClientPlugin,
+            PlayerSwingPlugin,
             VanillaItemUsePlugin,
         ));
     app.configure_sets(FixedUpdate, ItemSet.in_set(TickSet::Simulate));

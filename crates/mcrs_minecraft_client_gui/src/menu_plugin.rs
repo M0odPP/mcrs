@@ -6,23 +6,30 @@ use crate::menu_cursor::{reset_pointer_shape, show_pointer_shape};
 use crate::menu_event::MenuEvent;
 use crate::menu_input::{menu_deferred, menu_keys, menu_pointer};
 use crate::menu_input_systems::MenuInputSystems;
+use mcrs_minecraft_gui_scene::GuiPointerSystems;
+use mcrs_minecraft_gui_screen::TopScreen;
 
 pub struct MenuPlugin;
 
 impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<MenuEvent>()
-            .configure_sets(PreUpdate, MenuInputSystems.after(InputSystems))
+            .configure_sets(
+                PreUpdate,
+                MenuInputSystems
+                    .after(InputSystems)
+                    .after(GuiPointerSystems),
+            )
             .add_systems(
                 PreUpdate,
                 (menu_pointer, menu_keys, menu_deferred, show_pointer_shape)
                     .chain()
                     .in_set(MenuInputSystems)
-                    .run_if(resource_exists::<Menu>),
+                    .run_if(any_match_filter::<(With<Menu>, With<TopScreen>)>),
             )
             .add_systems(
                 PreUpdate,
-                reset_pointer_shape.run_if(resource_removed::<Menu>),
+                reset_pointer_shape.run_if(any_component_removed::<Menu>),
             );
     }
 }
@@ -42,8 +49,13 @@ mod tests {
     };
 
     use super::*;
-    use crate::menu::MenuBackground;
-    use crate::scene::{GuiConfig, GuiScene};
+    use crate::menu_event_kind::MenuEventKind;
+    use crate::menu_test_app::shown_menu;
+    use crate::screen_bridge::ScreenBridge;
+    use mcrs_minecraft_gui_scene::GuiConfig;
+    use mcrs_minecraft_gui_scene::GuiPointer;
+    use mcrs_minecraft_gui_scene::GuiSize;
+    use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
     #[derive(Resource, Default)]
     struct Seen(Vec<MenuEvent>);
@@ -62,7 +74,7 @@ mod tests {
                 ))
                 .unwrap();
         }
-        commands.insert_resource(Menu::new(widgets, MenuBackground::Texture));
+        commands.spawn((ScreenBridge, Menu::new(widgets)));
     }
 
     fn read_events(mut events: MessageReader<MenuEvent>, mut seen: ResMut<Seen>) {
@@ -102,7 +114,7 @@ mod tests {
                 Widget::new(id, rect, String::new(), kind).in_area(AreaSlot { area: LIST, row });
             widgets.push(widget).unwrap();
         }
-        commands.insert_resource(Menu::new(widgets, MenuBackground::Texture));
+        commands.spawn((ScreenBridge, Menu::new(widgets)));
     }
 
     fn open_tab_bar(mut commands: Commands) {
@@ -118,7 +130,7 @@ mod tests {
         widgets
             .push(Widget::new(LIST, rect, String::new(), kind))
             .unwrap();
-        commands.insert_resource(Menu::new(widgets, MenuBackground::Texture));
+        commands.spawn((ScreenBridge, Menu::new(widgets)));
     }
 
     const EDIT: WidgetId = WidgetId(1);
@@ -132,7 +144,16 @@ mod tests {
             .push(Widget::new(EDIT, rect, String::new(), kind))
             .unwrap();
         widgets.focus_initial(Some(EDIT), 0, &mut Vec::new());
-        commands.insert_resource(Menu::new(widgets, MenuBackground::Texture));
+        commands.spawn((ScreenBridge, Menu::new(widgets)));
+    }
+
+    fn shown(app: &mut App, kind: MenuEventKind) -> MenuEvent {
+        let screen = app
+            .world_mut()
+            .query_filtered::<Entity, With<ScreenBridge>>()
+            .single(app.world())
+            .unwrap();
+        MenuEvent { screen, kind }
     }
 
     fn screen_app() -> App {
@@ -141,14 +162,15 @@ mod tests {
 
     fn app_opening<M>(open: impl IntoScheduleConfigs<ScheduleSystem, M>) -> App {
         let mut app = App::new();
-        app.add_plugins(MenuPlugin)
+        app.add_plugins((GuiScreenPlugin, MenuPlugin))
             .insert_resource(GuiConfig {
                 scale: 1,
-                cursor: Some(IVec2::new(20, 45)),
+                cursor: None,
                 frozen_ticks: None,
                 advanced_tooltips: false,
             })
-            .init_resource::<GuiScene>()
+            .insert_resource(GuiPointer::new(IVec2::new(20, 45).as_dvec2()))
+            .init_resource::<GuiSize>()
             .init_resource::<Time<Real>>()
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<ButtonInput<MouseButton>>()
@@ -173,18 +195,17 @@ mod tests {
             .resource_mut::<ButtonInput<MouseButton>>()
             .press(MouseButton::Left);
         app.update();
-        assert_eq!(
-            app.world().resource::<Seen>().0,
-            [
-                MenuEvent::Widget(WidgetEvent::Activated {
-                    widget: WidgetId(2),
-                    modifiers: KeyModifiers::NONE,
-                }),
-                MenuEvent::Widget(WidgetEvent::FocusChanged {
-                    focused: Some(WidgetId(2)),
-                }),
-            ]
-        );
+        let expected = [
+            WidgetEvent::Activated {
+                widget: WidgetId(2),
+                modifiers: KeyModifiers::NONE,
+            },
+            WidgetEvent::FocusChanged {
+                focused: Some(WidgetId(2)),
+            },
+        ]
+        .map(|event| shown(&mut app, MenuEventKind::Widget(event)));
+        assert_eq!(app.world().resource::<Seen>().0, expected);
     }
 
     #[test]
@@ -203,7 +224,8 @@ mod tests {
             std::mem::take(&mut app.world_mut().resource_mut::<Seen>().0)
         };
         assert_eq!(seen_after_escape(), []);
-        assert_eq!(seen_after_escape(), [MenuEvent::CloseRequested]);
+        let close = seen_after_escape();
+        assert_eq!(close, [shown(&mut app, MenuEventKind::CloseRequested)]);
     }
 
     #[test]
@@ -224,9 +246,12 @@ mod tests {
             });
         }
         app.update();
-        let changed = MenuEvent::Widget(WidgetEvent::ValueChanged { widget: EDIT });
+        let changed = shown(
+            &mut app,
+            MenuEventKind::Widget(WidgetEvent::ValueChanged { widget: EDIT }),
+        );
         assert_eq!(app.world().resource::<Seen>().0, [changed, changed]);
-        let text = match app.world().resource::<Menu>().widgets.value(EDIT) {
+        let text = match shown_menu(app.world()).unwrap().widgets.value(EDIT) {
             Some(WidgetValue::Text(text)) => text,
             _ => "",
         };
@@ -237,9 +262,8 @@ mod tests {
 
     fn point_at(app: &mut App, x: i32, y: i32) {
         app.world_mut()
-            .resource_mut::<GuiConfig>()
-            .map_unchanged(|resource| &mut resource.cursor)
-            .set_if_neq(Some(IVec2::new(x, y)));
+            .resource_mut::<GuiPointer>()
+            .set_if_neq(GuiPointer::new(IVec2::new(x, y).as_dvec2()));
     }
 
     fn click(app: &mut App) -> Vec<MenuEvent> {
@@ -266,7 +290,7 @@ mod tests {
             .resource_mut::<AccumulatedMouseScroll>()
             .map_unchanged(|scroll| &mut scroll.delta.y)
             .set_if_neq(0.0);
-        let menu = app.world().resource::<Menu>();
+        let menu = shown_menu(app.world()).unwrap();
         let offset = menu.widgets.get(LIST).and_then(Widget::scroll_offset);
         assert_eq!(offset, Some(12.0));
 
@@ -276,20 +300,18 @@ mod tests {
 
         point_at(&mut app, 100, 40);
         let cycle = click(&mut app);
-        assert!(
-            cycle.contains(&MenuEvent::Widget(WidgetEvent::ValueChanged {
-                widget: CYCLE
-            })),
-            "{cycle:?}"
+        let cycle_changed = shown(
+            &mut app,
+            MenuEventKind::Widget(WidgetEvent::ValueChanged { widget: CYCLE }),
         );
+        assert!(cycle.contains(&cycle_changed), "{cycle:?}");
         point_at(&mut app, 300, 40);
         let slider = click(&mut app);
-        assert!(
-            slider.contains(&MenuEvent::Widget(WidgetEvent::ValueChanged {
-                widget: SLIDER
-            })),
-            "{slider:?}"
+        let slider_changed = shown(
+            &mut app,
+            MenuEventKind::Widget(WidgetEvent::ValueChanged { widget: SLIDER }),
         );
+        assert!(slider.contains(&slider_changed), "{slider:?}");
     }
 
     #[test]
@@ -313,8 +335,11 @@ mod tests {
                 window: Entity::PLACEHOLDER,
             });
             app.update();
+            let changed = shown(
+                &mut app,
+                MenuEventKind::Widget(WidgetEvent::TabChanged { widget: LIST, tab }),
+            );
             let seen = &app.world().resource::<Seen>().0;
-            let changed = MenuEvent::Widget(WidgetEvent::TabChanged { widget: LIST, tab });
             assert!(seen.contains(&changed), "{digit:?}: {seen:?}");
         }
     }

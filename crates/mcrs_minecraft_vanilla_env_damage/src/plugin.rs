@@ -4,14 +4,14 @@ use bevy_ecs::schedule::common_conditions::{
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine::block_simulation::BlockSimulationSet;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::{OwnAttributesSet, PlayerMoved, PoseSystems};
+use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdits;
 use mcrs_minecraft_engine_physics::{CrowdHitSet, PhysicsTables};
+use mcrs_minecraft_engine_player::{
+    OwnAttributesSet, PlayerFileState, PlayerMoved, PlayerSignal, PoseSystems,
+};
+use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::tick::TickSet;

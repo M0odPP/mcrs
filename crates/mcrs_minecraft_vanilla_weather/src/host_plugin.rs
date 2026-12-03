@@ -3,8 +3,9 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{Local, Res, ResMut};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
-use mcrs_minecraft_engine::server_edit::Weather;
+use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
+use mcrs_minecraft_engine_world::tick::GameTickSystems;
 use mcrs_minecraft_engine_world::tick_pace::tick_runs_normally;
 use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_game_rule::GameRule;
@@ -18,6 +19,7 @@ impl Plugin for VanillaWeatherHostPlugin {
         app.add_systems(
             FixedUpdate,
             advance_weather_cycle
+                .in_set(GameTickSystems)
                 .run_if(tick_runs_normally)
                 .run_if(resource_exists::<Weather>)
                 .run_if(advance_weather_enabled),

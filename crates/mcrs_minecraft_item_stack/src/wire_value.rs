@@ -6,6 +6,110 @@ use core::mem;
 use core::num::NonZeroU8;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
+use mcrs_minecraft_item_component::AdditionalTradeCost;
+use mcrs_minecraft_item_component::ArgbColor;
+use mcrs_minecraft_item_component::AttackAnimation;
+use mcrs_minecraft_item_component::AttackRange;
+use mcrs_minecraft_item_component::AttributeId;
+use mcrs_minecraft_item_component::AttributeModifier;
+use mcrs_minecraft_item_component::AttributeModifiers;
+use mcrs_minecraft_item_component::BannerLayer;
+use mcrs_minecraft_item_component::BannerPatternId;
+use mcrs_minecraft_item_component::BannerPatterns;
+use mcrs_minecraft_item_component::BeeOccupant;
+use mcrs_minecraft_item_component::Bees;
+use mcrs_minecraft_item_component::BlockId;
+use mcrs_minecraft_item_component::BlockSet;
+use mcrs_minecraft_item_component::BlockState;
+use mcrs_minecraft_item_component::BlockStateProperty;
+use mcrs_minecraft_item_component::BlockTagId;
+use mcrs_minecraft_item_component::BlocksAttacks;
+use mcrs_minecraft_item_component::Builtin;
+use mcrs_minecraft_item_component::BuiltinKey;
+use mcrs_minecraft_item_component::BundleContents;
+use mcrs_minecraft_item_component::ChargedProjectiles;
+use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component::Consumable;
+use mcrs_minecraft_item_component::ConsumeEffect;
+use mcrs_minecraft_item_component::Container;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::CustomData;
+use mcrs_minecraft_item_component::CustomModelData;
+use mcrs_minecraft_item_component::CustomName;
+use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::DamageReduction;
+use mcrs_minecraft_item_component::DamageTypeId;
+use mcrs_minecraft_item_component::DamageTypeSet;
+use mcrs_minecraft_item_component::DamageTypeTagId;
+use mcrs_minecraft_item_component::DimensionPos;
+use mcrs_minecraft_item_component::DyeColor;
+use mcrs_minecraft_item_component::DyedColor;
+use mcrs_minecraft_item_component::EffectDetails;
+use mcrs_minecraft_item_component::EffectInstance;
+use mcrs_minecraft_item_component::Enchantable;
+use mcrs_minecraft_item_component::EnchantmentGlintOverride;
+use mcrs_minecraft_item_component::EnchantmentId;
+use mcrs_minecraft_item_component::EnchantmentLevel;
+use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_item_component::EntityData;
+use mcrs_minecraft_item_component::EntityTypeId;
+use mcrs_minecraft_item_component::EntityTypeSet;
+use mcrs_minecraft_item_component::EntityTypeTagId;
+use mcrs_minecraft_item_component::Equippable;
+use mcrs_minecraft_item_component::EquippableSlot;
+use mcrs_minecraft_item_component::FireworkExplosion;
+use mcrs_minecraft_item_component::FireworkShape;
+use mcrs_minecraft_item_component::Fireworks;
+use mcrs_minecraft_item_component::Food;
+use mcrs_minecraft_item_component::Identifier;
+use mcrs_minecraft_item_component::InlineInstrument;
+use mcrs_minecraft_item_component::Instrument;
+use mcrs_minecraft_item_component::InstrumentId;
+use mcrs_minecraft_item_component::InteractAnimation;
+use mcrs_minecraft_item_component::ItemDamage;
+use mcrs_minecraft_item_component::ItemModel;
+use mcrs_minecraft_item_component::ItemName;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::LodestoneTracker;
+use mcrs_minecraft_item_component::Lore;
+use mcrs_minecraft_item_component::MapId;
+use mcrs_minecraft_item_component::MaxDamage;
+use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MobEffectId;
+use mcrs_minecraft_item_component::MobEffectSet;
+use mcrs_minecraft_item_component::MobEffectTagId;
+use mcrs_minecraft_item_component::ModifierDisplay;
+use mcrs_minecraft_item_component::OminousBottleAmplifier;
+use mcrs_minecraft_item_component::PaintingVariant;
+use mcrs_minecraft_item_component::PaintingVariantId;
+use mcrs_minecraft_item_component::PiercingWeapon;
+use mcrs_minecraft_item_component::PotionContents;
+use mcrs_minecraft_item_component::PotionId;
+use mcrs_minecraft_item_component::Profile;
+use mcrs_minecraft_item_component::Rarity;
+use mcrs_minecraft_item_component::RegistryValue;
+use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_component::SlotGroup;
+use mcrs_minecraft_item_component::SoundEventId;
+use mcrs_minecraft_item_component::SoundEventRef;
+use mcrs_minecraft_item_component::StewEffect;
+use mcrs_minecraft_item_component::StoredEnchantments;
+use mcrs_minecraft_item_component::SuspiciousStewEffects;
+use mcrs_minecraft_item_component::SwingAnimation;
+use mcrs_minecraft_item_component::SwingKind;
+use mcrs_minecraft_item_component::Tool;
+use mcrs_minecraft_item_component::ToolRule;
+use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_component::Trim;
+use mcrs_minecraft_item_component::TrimMaterialId;
+use mcrs_minecraft_item_component::TrimPatternId;
+use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component::UseAnimation;
+use mcrs_minecraft_item_component::UseCooldown;
+use mcrs_minecraft_item_component::UseEffects;
+use mcrs_minecraft_item_component::UseRemainder;
+use mcrs_minecraft_item_component::Weapon;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -19,118 +123,15 @@ use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
-use crate::AdditionalTradeCost;
-use crate::ArgbColor;
-use crate::AttackAnimation;
-use crate::AttributeId;
-use crate::AttributeModifier;
-use crate::AttributeModifiers;
-use crate::BannerLayer;
-use crate::BannerPatternId;
-use crate::BannerPatterns;
-use crate::BeeOccupant;
-use crate::Bees;
-use crate::BlockId;
-use crate::BlockSet;
-use crate::BlockState;
-use crate::BlockStateProperty;
-use crate::BlockTagId;
-use crate::BlocksAttacks;
-use crate::Builtin;
-use crate::BuiltinKey;
-use crate::BundleContents;
-use crate::ChargedProjectiles;
-use crate::ComponentType;
-use crate::Consumable;
-use crate::ConsumeEffect;
-use crate::Container;
-use crate::Count;
-use crate::CustomData;
-use crate::CustomModelData;
-use crate::CustomName;
-use crate::Damage;
-use crate::DamageReduction;
-use crate::DamageTypeId;
-use crate::DamageTypeSet;
-use crate::DamageTypeTagId;
-use crate::DimensionPos;
-use crate::DyeColor;
-use crate::DyedColor;
-use crate::EffectDetails;
-use crate::EffectInstance;
-use crate::Enchantable;
-use crate::EnchantmentGlintOverride;
-use crate::EnchantmentId;
-use crate::EnchantmentLevel;
-use crate::Enchantments;
-use crate::EntityData;
-use crate::EntityTypeId;
-use crate::EntityTypeSet;
-use crate::EntityTypeTagId;
-use crate::Equippable;
-use crate::EquippableSlot;
-use crate::FireworkExplosion;
-use crate::FireworkShape;
-use crate::Fireworks;
-use crate::Food;
-use crate::InlineInstrument;
-use crate::Instrument;
-use crate::InstrumentId;
-use crate::InteractAnimation;
-use crate::ItemDamage;
-use crate::ItemModel;
-use crate::ItemName;
-use crate::ItemStack;
-use crate::Kind;
-use crate::LodestoneTracker;
-use crate::Lore;
-use crate::MapId;
-use crate::MaxDamage;
-use crate::MaxStackSize;
-use crate::MobEffectId;
-use crate::MobEffectSet;
-use crate::MobEffectTagId;
-use crate::ModifierDisplay;
 use crate::NameLookup;
 use crate::NameTable;
-use crate::OminousBottleAmplifier;
-use crate::PaintingVariant;
-use crate::PaintingVariantId;
-use crate::PiercingWeapon;
-use crate::PotionContents;
-use crate::PotionId;
-use crate::Profile;
-use crate::Rarity;
-use crate::RegistryValue;
-use crate::RepairCost;
-use crate::SlotGroup;
-use crate::SoundEventId;
-use crate::SoundEventRef;
-use crate::StewEffect;
-use crate::StoredEnchantments;
-use crate::SuspiciousStewEffects;
-use crate::SwingAnimation;
-use crate::SwingKind;
-use crate::Tool;
-use crate::ToolRule;
-use crate::TooltipDisplay;
-use crate::Trim;
-use crate::TrimMaterialId;
-use crate::TrimPatternId;
-use crate::Unbreakable;
-use crate::UseAnimation;
-use crate::UseCooldown;
-use crate::UseEffects;
-use crate::UseRemainder;
-use crate::Weapon;
 use crate::WireError;
-use crate::effect_details::EffectFields;
-use crate::lore::MAX_LINES;
 use crate::nbt_depth::DIRECT_TEMPLATE_LEVELS;
 use crate::nbt_depth::LIST_TEMPLATE_LEVELS;
 use crate::nbt_depth::SLOT_TEMPLATE_LEVELS;
 use crate::saved;
 use crate::saved::is_air;
+use crate::saved_form::EffectFields;
 use crate::saved_form::Fault;
 use crate::saved_form::saved_form;
 use crate::split_nbt::split_nbt;
@@ -264,6 +265,7 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Consumable => Builtin::Consumable(reader.consumable(input)?),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
         BuiltinKey::Equippable => Builtin::Equippable(reader.equippable(input)?),
+        BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(input)?),
         BuiltinKey::PiercingWeapon => Builtin::PiercingWeapon(reader.piercing_weapon(input)?),
         BuiltinKey::AttackAnimation => {
             Builtin::AttackAnimation(AttackAnimation(reader.swing_animation(input)?))
@@ -426,6 +428,10 @@ impl<L: NameLookup> Reader<'_, L> {
         Ok(*bytes)
     }
 
+    fn float(&self, input: &mut &[u8]) -> Result<f32, WireError> {
+        Ok(f32::from_be_bytes(self.bytes(input)?))
+    }
+
     fn boolean(&self, input: &mut &[u8]) -> Result<bool, WireError> {
         match self.bytes(input)? {
             [0] => Ok(false),
@@ -483,7 +489,7 @@ impl<L: NameLookup> Reader<'_, L> {
 
     fn lore(&self, input: &mut &[u8]) -> Result<Lore, WireError> {
         let count = self.length(input)?;
-        if count > MAX_LINES {
+        if count > Lore::MAX_LINES {
             return Err(WireError::OutOfRange(self.component));
         }
         let mut lines: Vec<Text> = Vec::with_capacity(count);
@@ -528,9 +534,7 @@ impl<L: NameLookup> Reader<'_, L> {
         for _ in 0..count {
             hidden.push(ComponentType(self.id(input, NameTable::ComponentType)?));
         }
-        let mut display = TooltipDisplay::hiding(hidden);
-        display.hide_tooltip = hide_tooltip;
-        Ok(display)
+        Ok(TooltipDisplay::new(hide_tooltip, hidden))
     }
 
     fn tool(&self, input: &mut &[u8]) -> Result<Tool, WireError> {
@@ -656,8 +660,12 @@ impl<L: NameLookup> Reader<'_, L> {
     fn equippable(&self, input: &mut &[u8]) -> Result<Equippable, WireError> {
         let mut equippable = Equippable::new(self.list_entry(input, &EquippableSlot::ALL)?);
         equippable.equip_sound = self.optional(input, Self::sound_event)?;
-        equippable.set_asset_id(self.optional(input, Self::identifier_buf)?);
-        equippable.set_camera_overlay(self.optional(input, Self::identifier_buf)?);
+        equippable.asset_id = self
+            .optional(input, Self::identifier_buf)?
+            .map(Identifier::Owned);
+        equippable.camera_overlay = self
+            .optional(input, Self::identifier_buf)?
+            .map(Identifier::Owned);
         equippable.allowed_entities = self.optional(input, Self::entity_type_set)?;
         equippable.dispensable = self.boolean(input)?;
         equippable.swappable = self.boolean(input)?;
@@ -686,9 +694,20 @@ impl<L: NameLookup> Reader<'_, L> {
 
     fn use_cooldown(&self, input: &mut &[u8]) -> Result<UseCooldown, WireError> {
         Ok(UseCooldown::from_parts(
-            f32::from_be_bytes(self.bytes(input)?),
+            self.float(input)?,
             self.optional(input, Self::identifier_buf)?,
         ))
+    }
+
+    fn attack_range(&self, input: &mut &[u8]) -> Result<AttackRange, WireError> {
+        Ok(AttackRange {
+            min_reach: self.float(input)?,
+            max_reach: self.float(input)?,
+            min_creative_reach: self.float(input)?,
+            max_creative_reach: self.float(input)?,
+            hitbox_margin: self.float(input)?,
+            mob_factor: self.float(input)?,
+        })
     }
 
     fn piercing_weapon(&self, input: &mut &[u8]) -> Result<PiercingWeapon, WireError> {
@@ -802,13 +821,17 @@ impl<L: NameLookup> Reader<'_, L> {
         self.list(input, read)
     }
 
-    fn list_templates(&self, input: &mut &[u8], max: usize) -> Result<Vec<ItemStack>, WireError> {
+    fn list_templates(
+        &self,
+        input: &mut &[u8],
+        max: usize,
+    ) -> Result<Vec<ItemTemplate>, WireError> {
         self.templates(input, max, |reader, input| {
             reader.template(input, LIST_TEMPLATE_LEVELS)
         })
     }
 
-    fn template(&self, input: &mut &[u8], levels: u32) -> Result<ItemStack, WireError> {
+    fn template(&self, input: &mut &[u8], levels: u32) -> Result<ItemTemplate, WireError> {
         let depth = self.depth.saturating_add(levels);
         if depth > MAX_DEPTH {
             return Err(WireError::TooDeep);
@@ -820,7 +843,7 @@ impl<L: NameLookup> Reader<'_, L> {
             .ok_or(WireError::UnknownItem)?;
         let air = is_air(item);
         let count = self.var_int(input)?;
-        let mut stack = ItemStack::new(Kind(kind), Count::ONE);
+        let mut stack = ItemTemplate::new(Kind(kind), Count::ONE);
         read_patch(input, self.names, Entries::Bare, depth, &mut stack)?;
         if air {
             return Err(WireError::EmptyStack);
@@ -1093,6 +1116,17 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::Consumable(consumable) => writer.consumable(consumable, output)?,
         Builtin::Tool(tool) => writer.tool(tool, output)?,
         Builtin::Equippable(equippable) => writer.equippable(equippable, output)?,
+        Builtin::AttackRange(range) => {
+            let values = [
+                range.min_reach,
+                range.max_reach,
+                range.min_creative_reach,
+                range.max_creative_reach,
+                range.hitbox_margin,
+                range.mob_factor,
+            ];
+            output.extend(values.into_iter().flat_map(f32::to_be_bytes));
+        }
         Builtin::PiercingWeapon(weapon) => writer.piercing_weapon(weapon, output)?,
         Builtin::AttackAnimation(AttackAnimation(swing))
         | Builtin::InteractAnimation(InteractAnimation(swing)) => {
@@ -1120,7 +1154,7 @@ pub(crate) fn write_value<L: NameLookup>(
             write_text(text, writer.component, output)?;
         }
         Builtin::Lore(lore) => {
-            if lore.lines.len() > MAX_LINES {
+            if lore.lines.len() > Lore::MAX_LINES {
                 return Err(WireError::OutOfRange(writer.component));
             }
             put_length(output, lore.lines.len())?;
@@ -1351,8 +1385,13 @@ impl<L: NameLookup> Writer<'_, L> {
     fn equippable(&self, equippable: &Equippable, output: &mut Vec<u8>) -> Result<(), WireError> {
         self.list_id(&EquippableSlot::ALL, equippable.slot, output)?;
         self.optional(equippable.equip_sound.as_ref(), output, Self::sound_event)?;
-        self.optional(equippable.asset_id(), output, Self::identifier)?;
-        self.optional(equippable.camera_overlay(), output, Self::identifier)?;
+        let asset_id = equippable.asset_id.as_ref().map(Identifier::as_location);
+        self.optional(asset_id, output, Self::identifier)?;
+        let camera_overlay = equippable
+            .camera_overlay
+            .as_ref()
+            .map(Identifier::as_location);
+        self.optional(camera_overlay, output, Self::identifier)?;
         self.optional(
             equippable.allowed_entities.as_ref(),
             output,
@@ -1547,7 +1586,12 @@ impl<L: NameLookup> Writer<'_, L> {
         output: &mut Vec<u8>,
     ) -> Result<(), WireError> {
         put_var_int(output, i32::from(effect.effect.0));
-        self.effect_details(effect.fields(), hidden, self.depth, output)
+        self.effect_details(
+            EffectFields::from_instance(effect),
+            hidden,
+            self.depth,
+            output,
+        )
     }
 
     fn effect_details(
@@ -1572,7 +1616,12 @@ impl<L: NameLookup> Writer<'_, L> {
             if next_depth > MAX_DEPTH {
                 return Err(WireError::TooDeep);
             }
-            self.effect_details(nested.fields(), hidden, next_depth, output)?;
+            self.effect_details(
+                EffectFields::from_details(nested),
+                hidden,
+                next_depth,
+                output,
+            )?;
         }
         Ok(())
     }
@@ -1598,13 +1647,13 @@ impl<L: NameLookup> Writer<'_, L> {
         }
     }
 
-    fn list_template(&self, stack: &ItemStack, output: &mut Vec<u8>) -> Result<(), WireError> {
+    fn list_template(&self, stack: &ItemTemplate, output: &mut Vec<u8>) -> Result<(), WireError> {
         self.template(stack, output, LIST_TEMPLATE_LEVELS)
     }
 
     fn template(
         &self,
-        stack: &ItemStack,
+        stack: &ItemTemplate,
         output: &mut Vec<u8>,
         levels: u32,
     ) -> Result<(), WireError> {
@@ -1621,7 +1670,7 @@ impl<L: NameLookup> Writer<'_, L> {
         }
         put_var_int(output, i32::from(stack.kind.0));
         put_var_int(output, i32::from(stack.count.get()));
-        write_patch(stack, self.names, Entries::Bare, depth, output)
+        write_patch(stack.patch(), self.names, Entries::Bare, depth, output)
     }
 
     fn charged_projectiles(

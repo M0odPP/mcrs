@@ -3,11 +3,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Populated, Res, ResMut, SystemParam};
 use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::{
-    PlayerBody, PlayerLivedTicks, ServerDifficulty, max_health, player_dimensions,
-};
 use mcrs_minecraft_engine_damage::{DamageRequest, DamageTypeIds, PendingHits};
+use mcrs_minecraft_engine_player::{PlayerBody, PlayerFileState, PlayerLivedTicks};
+use mcrs_minecraft_engine_shared::ServerDifficulty;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
@@ -90,11 +88,15 @@ pub(crate) fn hunger_tick(
     for (entity, uuid, mode, vitals, mut file_state, lived_ticks, dim, transform, body) in
         &mut players
     {
+        if !vitals.has_health() || !vitals.is_alive() {
+            continue;
+        }
+
         if mode.0 == GameMode::Spectator
             && let Some((dim, transform)) = dim.zip(transform)
         {
             let dims = body.as_ref().map_or_else(
-                || player_dimensions(Pose::Standing, None),
+                || mcrs_minecraft_engine_player::player_dimensions(Pose::Standing, None),
                 |b| b.dimensions(),
             );
             let bounds = Aabb::of_body(transform.translation, dims.width, dims.height);
@@ -113,7 +115,8 @@ pub(crate) fn hunger_tick(
             next.add_exhaustion(hunger_effect_exhaustion(amplifier));
         }
 
-        let player_max_health = max_health(body.as_ref().and_then(|b| b.attributes));
+        let player_max_health =
+            mcrs_minecraft_engine_player::max_health(body.as_ref().and_then(|b| b.attributes));
         let output = next.tick(HungerTickInput::new(
             vitals.health,
             player_max_health,

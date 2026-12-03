@@ -16,16 +16,17 @@ use bevy_ecs::world::World;
 use bevy_state::prelude::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension::Dimension as DimensionKind;
-use mcrs_minecraft_engine::coordinator::dim::DimSubAppHandle;
-use mcrs_minecraft_engine::coordinator::dim_cells::DimCells;
-use mcrs_minecraft_engine::muxer::muxer_link::{self, Answers};
+use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
+use mcrs_minecraft_engine_host::{DimCells, DimSubAppHandle};
 use mcrs_minecraft_engine_server::{Placement, WorldCells, runner};
+use mcrs_minecraft_engine_world::loading_rings::LOADING_RINGS;
 use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::{ColumnLoading, LOADING_RINGS};
-use mcrs_minecraft_engine_world::world::lifecycle::stage::SectionStage;
+use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_vanilla_light::LightLink;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
@@ -35,11 +36,13 @@ const MAX_SIDE: i32 = 128;
 const MARGIN_COLUMNS: i32 = 8;
 const BORDER_COLUMNS: i64 = 30_000_000 / 16;
 const PATIENCE: Duration = Duration::from_secs(600);
+const SETTLED_TICKS: u32 = 8;
 
 struct Args {
     side: i32,
     seed: u64,
     offset: i32,
+    period: Option<Duration>,
 }
 
 impl Args {
@@ -50,6 +53,7 @@ impl Args {
             .collect();
         let side: i32 = argument(&args, 0, 16);
         let offset: i32 = argument(&args, 2, 0);
+        let tick_micros: u64 = argument(&args, 3, 0);
         assert!(side >= 1, "the side of the square is at least one column");
         assert!(
             side <= MAX_SIDE,
@@ -64,6 +68,7 @@ impl Args {
             side,
             seed: seed(&args, 1, 845),
             offset,
+            period: (tick_micros > 0).then(|| Duration::from_micros(tick_micros)),
         }
     }
 }
@@ -161,7 +166,7 @@ fn process_cpu() -> Duration {
 fn tick(app: &mut App) {
     app.update();
     runner::between_ticks(app);
-    muxer_link::deliver(app.world_mut(), Answers::All);
+    deliver_answers(app.world_mut(), Answers::All);
 }
 
 fn label_of(app: &App) -> Entity {
@@ -191,7 +196,7 @@ fn dimension_of(world: &mut World) -> Entity {
         .expect("the dimension entity")
 }
 
-fn retain_pending(world: &mut World, pending: &mut Vec<ColumnPos>) {
+fn pop_loaded(world: &mut World, pending: &mut Vec<ColumnPos>) {
     let dim = dimension_of(world);
     let Some(index) = world.get::<SectionIndex>(dim) else {
         return;
@@ -201,14 +206,24 @@ fn retain_pending(world: &mut World, pending: &mut Vec<ColumnPos>) {
     };
     let first = rows.min_y >> SectionPos::BITS;
     let rows = first..first + rows.section_count as i32;
-    pending.retain(|column| {
-        !rows.clone().all(|y| {
+    while let Some(column) = pending.last() {
+        let loaded = rows.clone().all(|y| {
             index
                 .get(SectionPos::new(column.x, y, column.z))
                 .and_then(|section| world.get::<SectionStage>(section))
                 == Some(&SectionStage::Loaded)
-        })
-    });
+        });
+        if !loaded {
+            break;
+        }
+        pending.pop();
+    }
+}
+
+fn pace(app: &mut App, tick_started: Instant, period: Option<Duration>) {
+    if let Some(period) = period {
+        runner::drain_until(app, tick_started + period);
+    }
 }
 
 fn main() {
@@ -240,6 +255,7 @@ fn main() {
     let mut pending = columns.clone();
     let mut ticks = 0u64;
     loop {
+        let tick_started = Instant::now();
         tick(&mut app);
         ticks += 1;
         assert!(
@@ -247,16 +263,30 @@ fn main() {
             "the app exited while loading columns: {:?}",
             app.should_exit()
         );
-        retain_pending(cell(&mut app, label), &mut pending);
+        pop_loaded(cell(&mut app, label), &mut pending);
         if pending.is_empty() {
             break;
         }
+        pace(&mut app, tick_started, args.period);
         assert!(
             started.elapsed() < PATIENCE,
             "only {} of {} columns loaded",
             columns.len() - pending.len(),
             columns.len()
         );
+    }
+    let loaded = started.elapsed();
+    let mut settled = 0;
+    while settled < SETTLED_TICKS {
+        let tick_started = Instant::now();
+        tick(&mut app);
+        ticks += 1;
+        let idle = cell(&mut app, label)
+            .get_resource::<LightLink>()
+            .is_none_or(LightLink::is_idle);
+        settled = if idle { settled + 1 } else { 0 };
+        assert!(started.elapsed() < PATIENCE, "the light never settled");
+        pace(&mut app, tick_started, args.period);
     }
     let wall = started.elapsed();
     let cpu = process_cpu().saturating_sub(cpu_started);
@@ -273,8 +303,11 @@ fn main() {
         boot.as_secs_f64()
     );
     println!(
-        "wall={:.0} ms  ticks={ticks}  {:.1} columns/s  {:.2} ms/column  {:.2} {PROCESS_CLOCK}-ms/column",
+        "loaded={:.0} ms  lit={:.0} ms  ticks={ticks}  tick_us={}  {:.1} columns/s  {:.2} ms/column  {:.2} {PROCESS_CLOCK}-ms/column",
+        loaded.as_secs_f64() * 1e3,
         wall.as_secs_f64() * 1e3,
+        args.period
+            .map_or("none".to_string(), |period| period.as_micros().to_string()),
         count / wall.as_secs_f64(),
         wall.as_secs_f64() * 1e3 / count,
         cpu.as_secs_f64() * 1e3 / count,

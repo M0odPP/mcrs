@@ -4,17 +4,17 @@ use bevy_app::{App, FixedUpdate, Last, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::ScheduleLabel;
 use mcrs_engine_link::Placement;
-use mcrs_minecraft_engine::column_production::ColumnProduction;
+use mcrs_minecraft_engine_columns::ColumnProduction;
 use mcrs_minecraft_engine_world::block_update::BlockPlaced;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::world::lifecycle::stage::SectionStageChanged;
 use mcrs_minecraft_engine_world::world::light_gate::{
     ColumnAwaitsLight, ColumnLightGate, LightGated,
 };
 use mcrs_minecraft_engine_world::world::storage::column::ColumnPosComponent;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStageChanged;
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block::LightRegistry;
 use mcrs_minecraft_light_engine::prelude::{Edit, LightBounds};
@@ -57,8 +57,7 @@ impl Plugin for DimLightPlugin {
                 feed_light_edits
                     .run_if(on_message::<SectionStageChanged>.or_eager(on_message::<BlockPlaced>)),
                 reprioritize_light_work,
-                feed_column_surfaces
-                    .after(mcrs_minecraft_engine::heightmap::update_column_heightmaps),
+                feed_column_surfaces.after(mcrs_minecraft_engine_columns::update_column_heightmaps),
             )
                 .chain()
                 .in_set(DimLightFeedSet),

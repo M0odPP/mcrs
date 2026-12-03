@@ -4,12 +4,12 @@ use bevy_ecs::prelude::{DetectChangesMut, Has, Mut, Populated, Query, Res, ResMu
 use bevy_ecs::system::SystemParam;
 use glam::DVec3;
 use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
-use mcrs_minecraft_engine::client_on_ground::ClientOnGround;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::{self as engine, OwnEquipment, PlayerBody, PlayerLivedTicks, ShiftKey};
 use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
 use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_player::{
+    ClientOnGround, OwnEquipment, PlayerBody, PlayerFileState, PlayerLivedTicks, PlayerSignal,
+    ShiftKey,
+};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
@@ -512,7 +512,7 @@ fn evaluate_spectator_hazards(
         );
     }
 
-    let eye = engine::eye_position(inputs.position, inputs.body);
+    let eye = mcrs_minecraft_engine_block::eye_position(inputs.position, inputs.body);
     apply_drown(
         context,
         inputs,
@@ -742,7 +742,7 @@ fn evaluate_player_hazards(
     } else {
         SleepState::Awake
     };
-    let eye = engine::eye_position(inputs.position, inputs.body);
+    let eye = mcrs_minecraft_engine_block::eye_position(inputs.position, inputs.body);
     let shrunk = Aabb::of_body(inputs.position, inputs.body.width, inputs.body.height)
         .deflate(CONTACT_BOX_SHRINK);
     let status_inputs = StatusInputs {
@@ -877,10 +877,6 @@ fn build_hazard_context<'a>(
     }
 }
 
-#[expect(
-    clippy::type_complexity,
-    reason = "Player query bundles components required to evaluate environmental hazards"
-)]
 pub(crate) fn collect_env_hazards(
     access: EnvWorldAccess<'_, '_>,
     tables: Res<PhysicsTables>,

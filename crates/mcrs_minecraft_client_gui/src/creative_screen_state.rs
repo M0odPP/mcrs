@@ -1,8 +1,11 @@
+use bevy::math::IRect;
+use bevy::math::IVec2;
 use bevy::prelude::Resource;
 use mcrs_minecraft_client_widget::EditBox;
 use mcrs_minecraft_client_widget::EditBoxLook;
 use mcrs_minecraft_client_widget::LengthUnit;
 use mcrs_minecraft_creative_content::SearchQuery;
+use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeTab;
@@ -13,6 +16,19 @@ use crate::creative_tab_content::CreativeTabContent;
 use crate::creative_tab_view::CreativeTabView;
 
 const SEARCH_MAX_LENGTH: usize = 50;
+
+pub(crate) const CREATIVE_FIGURE: FigurePlacement = FigurePlacement {
+    rect: IRect {
+        min: IVec2::new(73, 6),
+        max: IVec2::new(105, 49),
+    },
+    units_per_block: 20.0,
+};
+
+#[must_use]
+pub(crate) fn creative_figure(kind: CreativeTabKind) -> Option<FigurePlacement> {
+    (kind == CreativeTabKind::SurvivalInventory).then_some(CREATIVE_FIGURE)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SearchReset {
@@ -133,6 +149,11 @@ impl CreativeScreenState {
     }
 
     #[must_use]
+    pub fn search_text(&self) -> &str {
+        self.search.text()
+    }
+
+    #[must_use]
     pub fn search_box(&self) -> &EditBox {
         &self.search
     }
@@ -202,9 +223,9 @@ impl CreativeScreenState {
         self.searched.clear();
         self.searched.push_str(self.search.text());
         let query = SearchQuery::new(&self.searched);
-        let index = content.search_index();
         self.result.clear();
-        self.result
-            .extend((0..content.search_list().len()).filter(|stack| index.matches(*stack, &query)));
+        self.result.extend(
+            (0..content.search_list().len()).filter(|stack| content.search_matches(*stack, &query)),
+        );
     }
 }

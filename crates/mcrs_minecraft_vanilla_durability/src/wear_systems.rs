@@ -6,21 +6,21 @@ use mcrs_minecraft_damage as damage;
 use mcrs_minecraft_durability::{
     self as durability, ArmourBypass::AppliesToArmour, HurtWearPolicy,
 };
-use mcrs_minecraft_engine::bus;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
 use mcrs_minecraft_engine_damage as engine_damage;
 use mcrs_minecraft_engine_item::{self as engine_item, StackCommandsExt, effective};
+use mcrs_minecraft_engine_player as engine_player;
+use mcrs_minecraft_engine_shared as engine_shared;
 use mcrs_minecraft_engine_world as engine_world;
 use mcrs_minecraft_entity_key as entity_key;
 use mcrs_minecraft_inventory_player::ArmourSlot;
-use mcrs_minecraft_item_stack as item_stack;
+use mcrs_minecraft_item_component as item_component;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundEntityEvent;
 use mcrs_minecraft_replication::MobSignal;
 
 use crate::DurabilitySlot;
 
 #[derive(bevy_ecs::resource::Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct UnbreakingEnchantment(pub(crate) Option<item_stack::EnchantmentId>);
+pub(crate) struct UnbreakingEnchantment(pub(crate) Option<item_component::EnchantmentId>);
 
 #[derive(bevy_ecs::resource::Resource, Default)]
 pub(crate) struct PendingConsumes(Vec<Entity>);
@@ -31,7 +31,9 @@ pub(crate) fn find_unbreaking_enchantment(
 ) {
     let key = mcrs_minecraft_item::registry_keys::ENCHANTMENT.location();
     let name = mcrs_minecraft_item::enchantment_keys::UNBREAKING.location();
-    let enchantment = registries.id_of(key, name).map(item_stack::EnchantmentId);
+    let enchantment = registries
+        .id_of(key, name)
+        .map(item_component::EnchantmentId);
     found.set_if_neq(UnbreakingEnchantment(enchantment));
 }
 
@@ -45,14 +47,14 @@ type PlayerRow = (
 
 type StackRow = (
     Option<&'static engine_item::Removed>,
-    Option<&'static item_stack::MaxDamage>,
-    Option<&'static mut item_stack::Damage>,
-    bevy_ecs::query::Has<item_stack::Unbreakable>,
-    Option<&'static item_stack::Count>,
-    Option<&'static item_stack::Enchantments>,
-    Option<&'static item_stack::Tool>,
-    Option<&'static item_stack::Weapon>,
-    Option<&'static item_stack::Equippable>,
+    Option<&'static item_component::MaxDamage>,
+    Option<&'static mut item_component::Damage>,
+    bevy_ecs::query::Has<item_component::Unbreakable>,
+    Option<&'static item_component::Count>,
+    Option<&'static item_component::Enchantments>,
+    Option<&'static item_component::Tool>,
+    Option<&'static item_component::Weapon>,
+    Option<&'static item_component::Equippable>,
 );
 
 #[derive(bevy_ecs::system::SystemParam)]
@@ -63,8 +65,8 @@ pub(crate) struct DurabilityContext<'w, 's> {
     pending: system::ResMut<'w, PendingConsumes>,
     players: system::Query<'w, 's, PlayerRow>,
     stacks: system::Query<'w, 's, StackRow>,
-    packets: message::MessageWriter<'w, bus::OutboundPlayerPacket>,
-    signals: message::MessageWriter<'w, PlayerSignal>,
+    packets: message::MessageWriter<'w, engine_shared::OutboundPlayerPacket>,
+    signals: message::MessageWriter<'w, engine_player::PlayerSignal>,
 }
 
 impl DurabilityContext<'_, '_> {
@@ -95,7 +97,7 @@ impl DurabilityContext<'_, '_> {
         for &entry in &self.pending.0 {
             used += usize::from(entry == stack);
         }
-        let remaining = usize::from(count.copied().map_or(1, item_stack::Count::get));
+        let remaining = usize::from(count.copied().map_or(1, item_component::Count::get));
         if unbreakable || used >= remaining {
             return;
         }
@@ -116,7 +118,7 @@ impl DurabilityContext<'_, '_> {
         }
         let clamped = current_damage.clamp(0, max_value);
         let next = clamped.saturating_add(wear).min(max_value);
-        let changed = stored.set_if_neq(item_stack::Damage(next));
+        let changed = stored.set_if_neq(item_component::Damage(next));
         if next >= max_value {
             self.pending.0.push(stack);
             self.commands.entity(stack).consume(1);
@@ -129,15 +131,19 @@ impl DurabilityContext<'_, '_> {
                     }
                 });
             let status = slot.break_event().status();
-            let entity_id = mcrs_minecraft_engine::network_id::player_network_id(owner.0);
+            let entity_id = engine_player::player_network_id(owner.0);
             let event = ClientboundEntityEvent {
                 entity_id,
                 entity_status: status,
             };
-            self.packets
-                .write(bus::to(owner.0, bus::PacketPayload::EntityEvent(event)));
-            self.signals
-                .write(PlayerSignal::new(player, MobSignal::EntityEvent { status }));
+            self.packets.write(engine_shared::to(
+                owner.0,
+                engine_shared::PacketPayload::EntityEvent(event),
+            ));
+            self.signals.write(engine_player::PlayerSignal::new(
+                player,
+                MobSignal::EntityEvent { status },
+            ));
         } else if changed {
             self.commands.entity(stack).touch();
         }

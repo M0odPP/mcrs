@@ -12,27 +12,24 @@ use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_damage::{Defence, HitRecord, Vitals};
-use mcrs_minecraft_engine::PlayerMoved;
-use mcrs_minecraft_engine::ShiftKey;
-use mcrs_minecraft_engine::ability::PlayerFlying;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::client_on_ground::ClientOnGround;
-use mcrs_minecraft_engine::network_id;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, PendingHits};
 use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_player::{
+    ClientOnGround, PlayerFileState, PlayerMoved, PlayerSignal, ShiftKey,
+};
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_registries::test_corpus;
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerFlying,
+};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::palette;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::world::dimension::{
-    Dimension, DimensionPlugin, DimensionTypeConfig,
-};
+use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_world::world::dimension_plugin::DimensionPlugin;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
 use mcrs_minecraft_engine_world::world::storage::view::WorldViewMut;
 use mcrs_minecraft_engine_world::world_border::{DimensionWorldBorder, WorldBorderBounds};
@@ -363,7 +360,7 @@ fn silent_honey_slide_sends_entity_event_beyond_sound_range() {
             .all(|packet| !matches!(packet.data, PacketPayload::Sound(_))),
         "silent honey slide emits no sound packets"
     );
-    let actor_network_id = network_id::player_network_id(PlayerSession(1));
+    let actor_network_id = mcrs_minecraft_engine_player::player_network_id(PlayerSession(1));
     let expected_viewer = app
         .world()
         .entity(far_viewer)

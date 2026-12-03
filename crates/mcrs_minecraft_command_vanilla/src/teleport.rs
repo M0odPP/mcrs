@@ -1,6 +1,6 @@
 use crate::entity_view::EntityView;
 use crate::relative_move::{DimensionChange, Pose, RelativeRotation, relative_move};
-use crate::select::{SelectionBuffers, SelfSource, select, targets_or_self};
+use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self};
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
@@ -15,9 +15,9 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine::dimension_change::Arrival;
-use mcrs_minecraft_engine::network_id;
-use mcrs_minecraft_engine::teleport::{MAX_XZ, MAX_Y};
+use mcrs_minecraft_engine_player::Arrival;
+use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player::{MAX_XZ, MAX_Y};
 use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_protocol::VarInt;
@@ -163,7 +163,7 @@ fn one<'c>(
     found: &mut SelectionBuffers,
 ) -> Result<EntityView<'c>, CommandFailure> {
     let first = found.with(|out| {
-        select(context, call, arg, out)?;
+        select(context, call, arg, DeadPlayers::Select, out)?;
         Ok::<_, CommandFailure>(out.first())
     })?;
     first.ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))
@@ -294,6 +294,7 @@ pub(crate) fn run(
             command.targets,
             "argument.entity.notfound.entity",
             SelfSource::Entity,
+            DeadPlayers::Skip,
             victims,
         )?;
         if victims
@@ -380,7 +381,7 @@ fn facing(
             Some((
                 mcrs_minecraft_command::anchored(part, position, eye_height),
                 Some(LookAtEntity {
-                    id: VarInt(network_id::player_network_id(player)),
+                    id: VarInt(player_network_id(player)),
                     anchor: part,
                 }),
             ))

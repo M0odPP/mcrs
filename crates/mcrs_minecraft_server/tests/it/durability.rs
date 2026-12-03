@@ -2,14 +2,17 @@ use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine::bus;
-use mcrs_minecraft_engine::client_on_ground::ClientOnGround;
+use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, Slots, StackCommandsExt};
+use mcrs_minecraft_engine_player::ClientOnGround;
 use mcrs_minecraft_engine_registries as engine_registries;
+use mcrs_minecraft_engine_shared::{ColumnVersion, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::world::dimension::InDimension;
+use mcrs_minecraft_item_component as item_component;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{self as item_stack, ItemStack};
+use mcrs_minecraft_item_stack::{ItemStack, Prototype};
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::packets::table::Decoded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -50,21 +53,20 @@ struct Arena {
 
 impl Arena {
     fn start() -> Self {
-        use mcrs_minecraft_engine::column_version::ColumnVersion;
         use mcrs_voxel::ColumnPos;
         let mut app = host_app::make_host_app();
         let table = engine_registries::test_item_table();
         let installed = engine_registries::install_item_table(app.world_mut(), table);
         assert!(installed.is_ok(), "item table");
         app.add_plugins((
-            mcrs_minecraft_engine::coordinator::birth_clock::BirthClockPlugin,
+            BirthClockPlugin,
             CommandPlugin::<mcrs_minecraft_command_vanilla::VanillaCommands>::default(),
             mcrs_minecraft_command_vanilla::VanillaCommandsPlugin,
             server_plugins::VanillaEntityPhysicsPlugin,
             server_plugins::VanillaEntityAttributesPlugin,
             server_plugins::VanillaItemEntityPlugin,
             server_plugins::VanillaItemPlugin,
-            server_plugins::VanillaBlocksPlugin,
+            server_plugins::VanillaBlocksPlugin::default(),
             server_plugins::VanillaPlayerAttackPlugin,
             server_plugins::VanillaDurabilityPlugin,
         ));
@@ -101,7 +103,11 @@ impl Arena {
         arena
     }
 
-    fn command(&mut self, line: &str) -> Vec<bus::OutboundPlayerPacket> {
+    fn prototypes(&mut self) -> &'static [Prototype] {
+        self.server.world().resource::<ItemTable>().prototypes()
+    }
+
+    fn command(&mut self, line: &str) -> Vec<OutboundPlayerPacket> {
         let cmd = serverbound::ServerboundChatCommand {
             command: mcrs_minecraft_protocol::Bounded(line),
         };
@@ -109,7 +115,7 @@ impl Arena {
         self.server.ticks_all(2)
     }
 
-    fn hurt(&mut self, spec: &str) -> Vec<bus::OutboundPlayerPacket> {
+    fn hurt(&mut self, spec: &str) -> Vec<OutboundPlayerPacket> {
         use mcrs_minecraft_damage::Vitals;
         self.server
             .world()
@@ -137,21 +143,24 @@ impl Arena {
     }
 
     fn equip_armour(&mut self, near_break: bool) {
+        let prototypes = self.prototypes();
         for (slot, item, _) in GOLDEN_ARMOUR {
-            self.equip(slot, stack_of(item));
-            if near_break && let Some(stack) = self.slot_entity(slot) {
-                let world = self.server.world();
-                let max = world.get::<item_stack::MaxDamage>(stack).unwrap().0;
-                world.get_mut::<item_stack::Damage>(stack).unwrap().0 = max - 1;
+            let mut stack = stack_of(item);
+            if near_break {
+                let max = stack.max_damage(prototypes);
+                stack = stack.set(item_component::Damage(max - 1), prototypes);
             }
+            self.equip(slot, stack);
         }
     }
 
     fn damage_of(&mut self, slot: u16) -> Option<(Item, i32)> {
         let stack = self.slot_entity(slot)?;
         let world = self.server.world();
-        let item = Item::from_protocol_id(world.get::<item_stack::Kind>(stack)?.0)?;
-        let dmg = world.get::<item_stack::Damage>(stack).map_or(0, |d| d.0);
+        let item = Item::from_protocol_id(world.get::<item_component::Kind>(stack)?.0)?;
+        let dmg = world
+            .get::<item_component::Damage>(stack)
+            .map_or(0, |d| d.0);
         Some((item, dmg))
     }
 
@@ -159,7 +168,7 @@ impl Arena {
         assert_eq!(self.damage_of(slot), Some((item, damage)), "{reason}");
     }
 
-    fn assert_no_wear(&mut self, item: Item, packets: &[bus::OutboundPlayerPacket], reason: &str) {
+    fn assert_no_wear(&mut self, item: Item, packets: &[OutboundPlayerPacket], reason: &str) {
         self.assert_damage(0, item, 0, reason);
         let events = self.events(self.alice, packets);
         let worn = events
@@ -168,7 +177,7 @@ impl Arena {
         assert!(!worn, "{reason}: {events:?}");
     }
 
-    fn break_block(&mut self, block: &str, dig_ticks: usize) -> Vec<bus::OutboundPlayerPacket> {
+    fn break_block(&mut self, block: &str, dig_ticks: usize) -> Vec<OutboundPlayerPacket> {
         use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
         let world = self.server.world();
         let new_state = world.resource::<Blocks>().default_state(block).unwrap();
@@ -197,15 +206,15 @@ impl Arena {
         packets
     }
 
-    fn attack_entity(&mut self, entity_id: VarInt) -> Vec<bus::OutboundPlayerPacket> {
+    fn attack_entity(&mut self, entity_id: VarInt) -> Vec<OutboundPlayerPacket> {
         self.server
             .queue(self.alice, &serverbound::ServerboundAttack { entity_id });
         self.server.ticks_all(12)
     }
 
-    fn events(&self, client: Entity, packets: &[bus::OutboundPlayerPacket]) -> Vec<Trace> {
+    fn events(&self, client: Entity, packets: &[OutboundPlayerPacket]) -> Vec<Trace> {
+        use PacketPayload as P;
         use Trace::{Block, Data, Health, Slot, Status};
-        use bus::PacketPayload as P;
         let session = self.server.session_of(client).unwrap();
         let mut events = Vec::new();
         for packet in host_app::sent_to(session, packets.to_vec()) {
@@ -225,7 +234,7 @@ impl Arena {
     }
 }
 
-fn push_replicated(packet: &bus::PacketPayload, events: &mut Vec<Trace>) {
+fn push_replicated(packet: &PacketPayload, events: &mut Vec<Trace>) {
     for (id, bytes) in host_app::replicated(std::slice::from_ref(packet)) {
         if let Ok(Decoded::Packet(pkt)) = game_clientbound::decode(id, &mut bytes.as_slice()) {
             match pkt {
@@ -240,8 +249,8 @@ fn push_replicated(packet: &bus::PacketPayload, events: &mut Vec<Trace>) {
 
 fn stack_of(item: Item) -> ItemStack {
     ItemStack::new(
-        item_stack::Kind(item.id().number()),
-        item_stack::Count::new(1).expect("count 1"),
+        item_component::Kind(item.id().number()),
+        item_component::Count::new(1).expect("count 1"),
     )
 }
 
@@ -260,8 +269,12 @@ fn assert_slot(events: &[Trace], slot: u16, occupied: bool) {
 #[test]
 fn block_break_and_melee_wear_break_and_skip_unbreakable_and_creative() {
     let mut arena = Arena::start();
+    let prototypes = arena.prototypes();
     let pickaxe = Item::GoldenPickaxe;
-    arena.equip(0, stack_of(pickaxe).set(item_stack::Damage(30)));
+    arena.equip(
+        0,
+        stack_of(pickaxe).set(item_component::Damage(30), prototypes),
+    );
     let first = arena.break_block("minecraft:stone", 110);
     arena.assert_damage(0, pickaxe, 31, "stone wear");
     assert_slot(&arena.events(arena.alice, &first), 36, true);
@@ -286,7 +299,10 @@ fn block_break_and_melee_wear_break_and_skip_unbreakable_and_creative() {
     let hit = arena.attack_entity(entity_id);
     arena.assert_damage(0, Item::IronSword, 1, "melee wear");
     assert_slot(&arena.events(arena.alice, &hit), 36, true);
-    arena.equip(0, stack_of(Item::IronSword).set(item_stack::Unbreakable));
+    arena.equip(
+        0,
+        stack_of(Item::IronSword).set(item_component::Unbreakable, prototypes),
+    );
     let skipped_sword = arena.attack_entity(entity_id);
     arena.assert_no_wear(Item::IronSword, &skipped_sword, "unbreakable melee");
     arena.equip(0, stack_of(Item::Stick));
@@ -298,24 +314,31 @@ fn block_break_and_melee_wear_break_and_skip_unbreakable_and_creative() {
 fn unbreaking_enchantment_reduces_block_and_armour_wear() {
     use mcrs_minecraft_item::{enchantment_keys::UNBREAKING, registry_keys::ENCHANTMENT};
     let mut arena = Arena::start();
+    let prototypes = arena.prototypes();
     let id = arena
         .server
         .world()
         .resource::<CurrentRegistries>()
         .id_of(ENCHANTMENT.location(), UNBREAKING.location())
         .unwrap();
-    let entry = item_stack::EnchantmentLevel {
-        enchantment: item_stack::EnchantmentId(id),
+    let entry = item_component::EnchantmentLevel {
+        enchantment: item_component::EnchantmentId(id),
         level: std::num::NonZeroU8::new(3).expect("level"),
     };
-    let unbreaking = item_stack::Enchantments::new([entry]).expect("enchant");
-    arena.equip(0, stack_of(Item::GoldenPickaxe).set(unbreaking.clone()));
+    let unbreaking = item_component::Enchantments::new([entry]).expect("enchant");
+    arena.equip(
+        0,
+        stack_of(Item::GoldenPickaxe).set(unbreaking.clone(), prototypes),
+    );
     for _ in 0..16 {
         let _ = arena.break_block("minecraft:stone", 110);
     }
     let pickaxe_wear = arena.damage_of(0).unwrap().1;
     assert!(pickaxe_wear > 0 && pickaxe_wear < 16, "tool {pickaxe_wear}");
-    arena.equip(38, stack_of(Item::GoldenChestplate).set(unbreaking));
+    arena.equip(
+        38,
+        stack_of(Item::GoldenChestplate).set(unbreaking, prototypes),
+    );
     for _ in 0..16 {
         let _ = arena.hurt("1 minecraft:mob_attack");
     }

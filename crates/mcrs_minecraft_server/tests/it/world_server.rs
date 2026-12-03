@@ -10,10 +10,10 @@ use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use bevy_tasks::block_on;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine::block_simulation::DimensionBlockRules;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::coordinator::dim_cells::DimCells;
+use mcrs_minecraft_engine_block::DimensionBlockRules;
+use mcrs_minecraft_engine_host::{AutosaveCadence, DimCells};
 use mcrs_minecraft_engine_server::{Placement, WorldCells, runner};
+use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
@@ -86,11 +86,15 @@ pub fn cell_worlds(app: &mut App, label: Entity) -> Vec<&mut World> {
 
 pub fn wait_for_generation(app: &mut App, label: Entity) {
     let deadline = Instant::now() + PATIENCE;
-    while !cell_worlds(app, label)
-        .into_iter()
-        .next()
-        .is_some_and(|world| world.contains_resource::<FillContext>())
-    {
+    loop {
+        app.insert_resource(AutosaveCadence::default());
+        if cell_worlds(app, label)
+            .into_iter()
+            .next()
+            .is_some_and(|world| world.contains_resource::<FillContext>())
+        {
+            return;
+        }
         assert!(
             Instant::now() < deadline,
             "the generation context never loaded"

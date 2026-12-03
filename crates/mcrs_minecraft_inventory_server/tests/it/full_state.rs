@@ -3,25 +3,25 @@ use std::collections::BTreeMap;
 use bevy_app::FixedUpdate;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::bus::PacketPayload;
-use mcrs_minecraft_engine::bus::PacketTarget;
-use mcrs_minecraft_engine::persisted_registry::PersistedSnapshot;
+use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PersistedSnapshot,
+};
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_inventory_client_view::SlotView;
-use mcrs_minecraft_item_stack::BlockSet;
-use mcrs_minecraft_item_stack::BlockTagId;
-use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::CustomName;
+use mcrs_minecraft_item_component::BlockSet;
+use mcrs_minecraft_item_component::BlockTagId;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::CustomName;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::Tool;
+use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::Tool;
-use mcrs_minecraft_item_stack::ToolRule;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::item::ItemStackWithSlot;
 use mcrs_minecraft_protocol_game::item::kind::ItemComponentValue;
@@ -31,6 +31,7 @@ use mcrs_minecraft_wire::Encode;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
+use crate::fixture::TABLE;
 use crate::fixture::app;
 use crate::fixture::apply;
 use crate::fixture::first_menu_sync;
@@ -88,6 +89,33 @@ fn inv_sel_002_set_carried_item_selects_a_hotbar_slot_and_ignores_other_values()
             "the packet with {value}"
         );
     }
+}
+
+#[test]
+fn pld_dev_008_a_dead_player_selects_no_slot() {
+    let mut app = app();
+    let world = app.world_mut();
+    let mut file = PersistedSnapshot::new();
+    file.put(&["SelectedItemSlot"], &3)
+        .expect("the selected slot");
+    let player = restore(world, &file);
+    world.entity_mut(player).insert(Vitals::new(0.0));
+    world.run_schedule(FixedUpdate);
+    sent(world);
+    let mut body = Vec::new();
+    ServerboundSetCarriedItem { slot: 5 }
+        .encode(&mut body)
+        .expect("the packet encodes");
+
+    world.trigger(Received::<ServerboundSetCarriedItem>::new(
+        player,
+        body.into(),
+    ));
+    world.flush();
+    world.run_schedule(FixedUpdate);
+
+    assert_eq!(world.get::<Selected>(player), Some(&Selected(3)));
+    assert!(sent(world).is_empty(), "a dead player gets no packet back");
 }
 
 #[test]
@@ -214,18 +242,17 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
 
     let sync = first_menu_sync(world, player);
     assert_eq!(sync.state_id().get(), 1);
-    let views: Vec<Option<&SlotView>> = [0, 5, 9, 36].map(|index| sync.view().entry(index)).into();
-    assert_eq!(
-        views,
-        [
-            Some(&SlotView::Stack(None)),
-            Some(&SlotView::Stack(stack(STONE, 1))),
-            Some(&SlotView::Stack(stack(DIRT, 2))),
-            Some(&SlotView::Stack(stack(STONE, 5))),
-        ],
-        "the view of each entry is the sent stack"
-    );
-    assert_eq!(sync.view().cursor(), &SlotView::Stack(None));
+    let expected = [None, stack(STONE, 1), stack(DIRT, 2), stack(STONE, 5)];
+    for (index, expected) in [0, 5, 9, 36].into_iter().zip(&expected) {
+        let view = sync.view().entry(index);
+        let sent = match (view, expected) {
+            (Some(SlotView::Stack(Some(held))), Some(expected)) => held.exact(expected),
+            (Some(SlotView::Stack(None)), None) => true,
+            _ => false,
+        };
+        assert!(sent, "entry {index} views the sent stack: {view:?}");
+    }
+    assert!(matches!(sync.view().cursor(), SlotView::Stack(None)));
 
     let changed = vec![
         ItemStackWithSlot {
@@ -312,7 +339,8 @@ fn a_stack_without_a_wire_form_is_sent_once_per_change() {
     world
         .commands()
         .spawn_stack(
-            ItemStack::new(STONE, Count::new(1).expect("a count above 0")).set(unnamed_tag),
+            ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
+                .set(unnamed_tag, &*TABLE),
         )
         .put_at(player, 9);
     world.flush();
@@ -340,7 +368,7 @@ fn inv_syn_003_a_stack_with_a_patch_is_sent_with_its_patch() {
     world.run_schedule(FixedUpdate);
     sent(world);
     let named = ItemStack::new(STONE, Count::new(3).expect("a count above 0"))
-        .set(CustomName(Text::text("Rock")));
+        .set(CustomName(Text::text("Rock")), &*TABLE);
     world.commands().spawn_stack(named).put_at(player, 9);
     world.flush();
 

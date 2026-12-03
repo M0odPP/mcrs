@@ -1,8 +1,9 @@
-use crate::BuiltinKey;
-use crate::ComponentType;
+use mcrs_minecraft_item_component::BuiltinKey;
+use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component::data_component_type_keys::DataComponentType;
+
 use crate::WireError;
 use crate::any_names::AnyNames;
-use crate::data_component_type_keys::DataComponentType;
 use crate::shape_skip::ShapeSkip;
 use crate::wire_scan::skip_component_map;
 use crate::wire_value::read_value_at;
@@ -100,9 +101,9 @@ pub(crate) fn skip_value(
         DamageResistant | Repairable | ProvidesBannerPatterns => skip.holder_set(input),
         Tool => value(BuiltinKey::Tool, input),
         Weapon => value(BuiltinKey::Weapon, input),
+        AttackRange => value(BuiltinKey::AttackRange, input),
         Enchantable => value(BuiltinKey::Enchantable, input),
         AdditionalTradeCost => value(BuiltinKey::AdditionalTradeCost, input),
-        AttackRange => skip.bytes(input, 6 * F32),
         Equippable => value(BuiltinKey::Equippable, input),
         DeathProtection => skip.list(input, consume_effect),
         BlocksAttacks => value(BuiltinKey::BlocksAttacks, input),

@@ -6,11 +6,10 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HitRecord, Vitals};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine::client_on_ground::ClientOnGround;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
-use mcrs_minecraft_engine::player_state::{Effect, PlayerFileState};
-use mcrs_minecraft_engine::{OwnEquipment, PlayerMoved, ShiftKey};
+use mcrs_minecraft_engine_player::{
+    ClientOnGround, Effect, OwnEquipment, PlayerFileState, PlayerMoved, PlayerSignal, ShiftKey,
+};
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::entity::physics::Transform;

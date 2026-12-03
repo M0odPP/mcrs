@@ -6,10 +6,10 @@ use mcrs_minecraft_item::InstrumentValue;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item::enchantment::Enchantment;
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{
+use mcrs_minecraft_item_component::{
     AttributeId, EnchantmentId, InstrumentId, Kind, MobEffectId, PotionId, SlotGroup,
 };
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot::function::LootItemFunction;
 use mcrs_minecraft_loot_condition::{
     ContextParam, FloatProviderFile, IntProvider, equipment_slots,

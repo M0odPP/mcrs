@@ -6,14 +6,13 @@ use bevy_ecs::schedule::common_conditions::{resource_exists, resource_exists_and
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine::PoseSystems;
-use mcrs_minecraft_engine::block_simulation::BlockSimulationSet;
-use mcrs_minecraft_engine::bus::{self, OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::server_edit::Weather;
+use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet};
+use mcrs_minecraft_engine_player::PoseSystems;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget, Weather};
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_engine_world::tick_pace::tick_runs_normally;
 use mcrs_minecraft_engine_world::world::dimension::{Dimension, HasWeather};
 use mcrs_minecraft_protocol_game::GameEventKind;
@@ -56,12 +55,14 @@ impl Plugin for VanillaWeatherDimensionPlugin {
                     .run_if(resource_exists::<Blocks>)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>),
                 lightning::strike_lightning
+                    .in_set(GameTickSystems)
                     .in_set(TickSet::WorldWrite)
                     .before(BlockSimulationSet)
                     .before(DamageSet::Collect)
                     .run_if(tick_runs_normally)
                     .run_if(lightning::thunderstorm_active),
                 step_weather_dimension
+                    .in_set(GameTickSystems)
                     .in_set(WeatherDimensionSet)
                     .in_set(TickSet::Project)
                     .before(PoseSystems::Publish)
@@ -114,7 +115,7 @@ fn step_weather_dimension(
             WeatherGameEvent::RainLevelChange(value) => GameEventKind::RainLevelChange(value),
             WeatherGameEvent::ThunderLevelChange(value) => GameEventKind::ThunderLevelChange(value),
         };
-        packets.write(bus::to_target(
+        packets.write(mcrs_minecraft_engine_shared::to_target(
             PacketTarget::PlayerSet(recipients.clone()),
             PacketPayload::GameEvent(ClientboundGameEvent { game_event }),
         ));

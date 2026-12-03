@@ -5,24 +5,29 @@ use bevy::asset::io::file::FileAssetReader;
 use bevy::ecs::system::NonSendMarker;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::VIEW_DISTANCE_DEFAULT;
+use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
 use mcrs_minecraft_client_world::session::{
     LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldError,
     OpenLocalWorld,
 };
 use mcrs_minecraft_client_world::world_list::WorldStoreError;
+use mcrs_minecraft_client_world::{LocalWorldPause, world_ticks_run};
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine::ability::PlayerOpLevel;
-use mcrs_minecraft_engine::coordinator::ops::{OpList, OpListEntry};
 use mcrs_minecraft_engine_server::login::SingleplayerProfile;
 use mcrs_minecraft_engine_server::world_options::WorldLock;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, NetworkCompressionThreshold, ServerCorePlugin,
     ServerNetworkPlugin, ServerThread, ServerThreadError, WorldOpenError,
 };
+use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel};
+use mcrs_minecraft_engine_world::game_pause::PauseWish;
+use mcrs_minecraft_engine_world::pause_request::{PauseRequest, PauseRule};
 use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
 use mcrs_minecraft_game_registries::registry_load::load_registries;
+use mcrs_minecraft_gui_screen::TopScreen;
+use mcrs_minecraft_gui_screen::WorldPause;
 use mcrs_minecraft_network::client::{
     CancelJoin, ConnectionEnded, JoinRequest, offline_player_uuid,
 };
@@ -63,6 +68,11 @@ impl Plugin for LocalServerPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Settings(self.clone()))
             .init_resource::<WaitingOpen>()
+            .init_resource::<LocalWorldPause>()
+            .configure_sets(
+                RunFixedMainLoop,
+                RunFixedMainLoopSystems::FixedMainLoop.run_if(world_ticks_run),
+            )
             .add_message::<OpenLocalWorld>()
             .add_message::<LocalServerStopped>()
             .add_message::<CancelJoin>()
@@ -82,10 +92,43 @@ impl Plugin for LocalServerPlugin {
             )
             .add_systems(
                 Last,
+                follow_world_pause
+                    .run_if(resource_exists::<LocalServerThread>.or_else(not(world_ticks_run))),
+            )
+            .add_systems(
+                Last,
                 finish_before_exit
                     .run_if(on_message::<AppExit>.and_then(resource_exists::<LocalServerThread>)),
             );
     }
+}
+
+fn follow_world_pause(
+    server: Option<ResMut<LocalServerThread>>,
+    settings: Res<Settings>,
+    joined: Query<(), With<JoinedGame>>,
+    top: Query<&WorldPause, With<TopScreen>>,
+    mut pause: ResMut<LocalWorldPause>,
+) {
+    let in_play = !joined.is_empty();
+    let paused = server.is_some()
+        && !settings.0.open_to_lan
+        && in_play
+        && top.iter().any(|screen| *screen == WorldPause::Pause);
+    let wish = if paused {
+        PauseWish::Pause
+    } else {
+        PauseWish::Run
+    };
+    if pause.0 == wish {
+        return;
+    }
+    match server {
+        Some(mut server) if in_play => server.thread.set_paused(wish),
+        Some(_) => return,
+        None => {}
+    }
+    pause.0 = wish;
 }
 
 fn starting(server: Option<Res<LocalServer>>) -> bool {
@@ -107,7 +150,14 @@ fn ready_to_open(waiting: Res<WaitingOpen>, running: Option<Res<LocalServerThrea
         reason = "the server build allocates only on the frame that opens a local world"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(48))]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "the server closure runs on the spawned server thread, which reads the wall clock, and not in the system"
+    )
+)]
 fn open_local_world(
     (settings, running): (Res<Settings>, Option<Res<LocalServerThread>>),
     mut waiting: ResMut<WaitingOpen>,
@@ -185,6 +235,7 @@ fn server_plugins(settings: &LocalServerPlugin) -> MinecraftServerPlugins {
         },
         ..defaults
     }
+    .with_local_packs(settings.settings.local_packs.iter().cloned())
 }
 
 pub(crate) fn data_pack_registries(
@@ -258,6 +309,7 @@ fn build_server(
                 preset: settings.settings.world_preset,
                 default_game_mode: settings.settings.default_game_mode,
                 host: Some(host),
+                spawn: settings.settings.spawn,
                 ..Default::default()
             },
             network: ServerNetworkPlugin {
@@ -275,6 +327,9 @@ fn build_server(
         let mut server = App::new();
         server.insert_resource(WorldLock(lock));
         server.add_plugins(plugins);
+        if settings.open_to_lan {
+            server.insert_resource(PauseRequest::new(PauseRule::Ignore));
+        }
         (settings.extend_server)(&mut server);
         Ok(server)
     }
@@ -317,6 +372,13 @@ fn stop_local_server(mut server: ResMut<LocalServerThread>, local: ResMut<LocalS
         .set_if_neq(LocalServerPhase::Stopping);
 }
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "joins the server thread only after is_finished reports it done"
+    )
+)]
 fn finish_local_server(
     mut server: ResMut<LocalServerThread>,
     mut stopped: MessageWriter<LocalServerStopped>,
@@ -346,6 +408,13 @@ fn finish_local_server(
     }
 }
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "waits for the server thread to save the world before the app exits"
+    )
+)]
 fn finish_before_exit(mut server: ResMut<LocalServerThread>, _main_thread: NonSendMarker) {
     info!("waiting for the local server to save the world");
     match server.thread.finish() {

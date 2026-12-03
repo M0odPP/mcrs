@@ -1,4 +1,6 @@
-use mcrs_minecraft_item_stack::{BundleContents, ChargedProjectiles, Container, ItemStack};
+use mcrs_minecraft_item_component::{BundleContents, ChargedProjectiles, Container, ItemTemplate};
+use mcrs_minecraft_item_stack::{ItemStack, StackView, StackWithTable};
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition::{ContextParam, LootWorld};
 use mcrs_minecraft_predicate::{BakedItemPredicate, ItemSubject, PredicateScratch, SlotRange};
 use mcrs_minecraft_random::Random;
@@ -38,6 +40,22 @@ pub(crate) enum SlotWrapper {
     Contents(ContentsComponent),
 }
 
+#[derive(Clone, Copy)]
+enum SlotSubject<'a> {
+    Empty,
+    Stack(&'a ItemStack),
+    Template(&'a ItemTemplate),
+}
+
+impl<'a> SlotSubject<'a> {
+    fn from_item(subject: ItemSubject<'a>) -> Self {
+        match subject {
+            ItemSubject::Empty => Self::Empty,
+            ItemSubject::Stack(stack) => Self::Stack(stack),
+        }
+    }
+}
+
 struct SlotEvaluation<'a, 'e, 'c, E, W, R> {
     evaluation: &'a Evaluation<'e, 'c, E, W>,
     place: &'a Place<'a>,
@@ -68,7 +86,7 @@ pub(crate) fn emit<'e, 'c, E: Copy, W: LootWorld<E>, R: Random>(
     scratch.slot_wrappers = wrappers;
 }
 
-impl<'e, E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, 'e, '_, E, W, R> {
+impl<E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, '_, '_, E, W, R> {
     fn evaluate_node(
         &mut self,
         table_index: usize,
@@ -89,7 +107,7 @@ impl<'e, E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, 'e, '_, E, W, R
             }
             SlotSourceNode::SlotRange { slots, source } => slots.slots().find_map(|slot| {
                 let subject = evaluation.context.slot(*source, evaluation.world, slot)?;
-                self.forward(wrappers, subject)
+                self.forward(wrappers, SlotSubject::from_item(subject))
             }),
             SlotSourceNode::Group(children) => children
                 .indices()
@@ -120,14 +138,33 @@ impl<'e, E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, 'e, '_, E, W, R
         }
     }
 
-    fn forward(&mut self, wrappers: &mut [SlotWrapper], subject: ItemSubject<'e>) -> Option<usize> {
+    fn forward(&mut self, wrappers: &mut [SlotWrapper], subject: SlotSubject<'_>) -> Option<usize> {
         let evaluation = self.evaluation;
         let Some((wrapper, outer)) = wrappers.split_last_mut() else {
-            if let ItemSubject::Stack(stack) = subject
-                && Some(stack.kind) != evaluation.rules.air
-            {
-                let work = WorkStack::copy(Some(stack));
-                evaluation.emit_stack(self.place, work, self.random, self.predicates, self.stacks);
+            match subject {
+                SlotSubject::Empty => {}
+                SlotSubject::Stack(stack) if Some(stack.kind()) != evaluation.rules.air => {
+                    let work = WorkStack::copy(Some(stack));
+                    evaluation.emit_stack(
+                        self.place,
+                        work,
+                        self.random,
+                        self.predicates,
+                        self.stacks,
+                    );
+                }
+                SlotSubject::Template(template) if Some(template.kind) != evaluation.rules.air => {
+                    let stack = ItemStack::normalize(template.clone(), &evaluation.rules.items);
+                    let work = WorkStack::copy(Some(&stack));
+                    evaluation.emit_stack(
+                        self.place,
+                        work,
+                        self.random,
+                        self.predicates,
+                        self.stacks,
+                    );
+                }
+                SlotSubject::Stack(_) | SlotSubject::Template(_) => {}
             }
             return None;
         };
@@ -141,10 +178,23 @@ impl<'e, E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, 'e, '_, E, W, R
                 else {
                     return None;
                 };
-                filter
-                    .matches(subject, &evaluation.rules.items)
-                    .then(|| self.forward(outer, subject))
-                    .flatten()
+                match subject {
+                    SlotSubject::Empty => filter
+                        .matches(ItemSubject::Empty, &evaluation.rules.items)
+                        .then(|| self.forward(outer, SlotSubject::Empty))
+                        .flatten(),
+                    SlotSubject::Stack(stack) => filter
+                        .matches(ItemSubject::Stack(stack), &evaluation.rules.items)
+                        .then(|| self.forward(outer, SlotSubject::Stack(stack)))
+                        .flatten(),
+                    SlotSubject::Template(template) => {
+                        let stack = ItemStack::normalize(template.clone(), &evaluation.rules.items);
+                        filter
+                            .matches(ItemSubject::Stack(&stack), &evaluation.rules.items)
+                            .then(|| self.forward(outer, SlotSubject::Stack(&stack)))
+                            .flatten()
+                    }
+                }
             }
             SlotWrapper::Limit { remaining } => {
                 if *remaining == 0 {
@@ -155,8 +205,15 @@ impl<'e, E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, 'e, '_, E, W, R
                     .or_else(|| (*remaining == 0).then_some(my_index))
             }
             SlotWrapper::Contents(component) => match subject {
-                ItemSubject::Stack(stack) => self.forward_contents(outer, stack, *component),
-                ItemSubject::Empty => None,
+                SlotSubject::Stack(stack) => {
+                    let view = StackWithTable::new(stack, &evaluation.rules.items);
+                    self.forward_contents(outer, view, *component)
+                }
+                SlotSubject::Template(template) => {
+                    let view = StackWithTable::of_template(template, &evaluation.rules.items);
+                    self.forward_contents(outer, view, *component)
+                }
+                SlotSubject::Empty => None,
             },
         }
     }
@@ -164,28 +221,23 @@ impl<'e, E: Copy, W: LootWorld<E>, R: Random> SlotEvaluation<'_, 'e, '_, E, W, R
     fn forward_contents(
         &mut self,
         outer: &mut [SlotWrapper],
-        stack: &'e ItemStack,
+        view: StackWithTable<'_, ItemTable>,
         component: ContentsComponent,
     ) -> Option<usize> {
-        let items = &self.evaluation.rules.items;
-        let slice = match component {
+        let slice: &[ItemTemplate] = match component {
             ContentsComponent::Container => {
-                return items
-                    .effective::<Container>(stack)?
-                    .slots()
-                    .iter()
-                    .find_map(|slot| {
-                        let subject = slot.as_ref().map_or(ItemSubject::Empty, ItemSubject::Stack);
-                        self.forward(outer, subject)
-                    });
+                return view.get::<Container>()?.slots().iter().find_map(|slot| {
+                    let subject = slot
+                        .as_ref()
+                        .map_or(SlotSubject::Empty, SlotSubject::Template);
+                    self.forward(outer, subject)
+                });
             }
-            ContentsComponent::BundleContents => &items.effective::<BundleContents>(stack)?.0,
-            ContentsComponent::ChargedProjectiles => {
-                &items.effective::<ChargedProjectiles>(stack)?.0
-            }
+            ContentsComponent::BundleContents => &view.get::<BundleContents>()?.0,
+            ContentsComponent::ChargedProjectiles => &view.get::<ChargedProjectiles>()?.0,
         };
         slice
             .iter()
-            .find_map(|item| self.forward(outer, ItemSubject::Stack(item)))
+            .find_map(|item| self.forward(outer, SlotSubject::Template(item)))
     }
 }

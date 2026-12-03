@@ -9,11 +9,12 @@ use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_game_registries::registry_load::{
     load_registries, test_additions, test_packs, test_registries,
 };
-use mcrs_minecraft_item_stack::{
+use mcrs_minecraft_item_component::{
     AdditionalTradeCost, AttributeId, AttributeModifier, AttributeModifiers, Count, Damage,
-    Enchantments, Instrument, ItemComponent, ItemName, ItemStack, OminousBottleAmplifier,
-    PotionContents, SlotGroup, StoredEnchantments, SuspiciousStewEffects,
+    Enchantments, Instrument, ItemComponent, ItemName, OminousBottleAmplifier, PotionContents,
+    SlotGroup, StoredEnchantments, SuspiciousStewEffects,
 };
+use mcrs_minecraft_item_stack::{ItemStack, Prototypes, StackView, StackWithTable};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::loot::LootTable;
 use mcrs_minecraft_loot_condition::{
@@ -28,7 +29,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_text::Text;
 
-use crate::fixture::{Around, blocks, context, item, state, stream, tool};
+use crate::fixture::{Around, blocks, context, exact_stacks, item, state, stream, tool};
 use crate::loot_tables::{ADDED, added_table};
 
 fn stack(name: &str, count: u8) -> ItemStack {
@@ -52,13 +53,17 @@ fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
         (
             "m:set_item",
             vec![Some({
-                let mut stick = tool("minecraft:iron_sword", &[("minecraft:sharpness", 2)]);
+                let mut stick =
+                    tool("minecraft:iron_sword", &[("minecraft:sharpness", 2)]).into_template();
                 stick.kind = item("minecraft:stick");
                 stick.count = Count::new(3).expect("a count above 0");
-                stick
+                ItemStack::normalize(stick, &test_item_table())
             })],
         ),
-        ("m:damage_add", vec![Some(sword().set(Damage(62)))]),
+        (
+            "m:damage_add",
+            vec![Some(sword().set(Damage(62), &test_item_table()))],
+        ),
         (
             "m:enchantments",
             vec![Some(tool(
@@ -88,11 +93,8 @@ fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
                 &mut stacks,
             )
             .expect("a block context");
-        assert_eq!(
-            (stacks, random),
-            (expected, stream(&ADDED.1, table, 0)),
-            "{name}"
-        );
+        assert_eq!(random, stream(&ADDED.1, table, 0), "{name}");
+        assert!(exact_stacks(&stacks, &expected), "{name}");
     }
 }
 
@@ -400,12 +402,10 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
         ("n:fit", 5),
         ("n:over", 1),
     ] {
-        assert_eq!(
-            roll_named(table, &context, &BlockHost::none()),
-            (
-                vec![Some(stack("minecraft:stick", count))],
-                stream(&NAMED.1, named(table), 0)
-            ),
+        let (stacks, random) = roll_named(table, &context, &BlockHost::none());
+        assert_eq!(random, stream(&NAMED.1, named(table), 0), "{table}");
+        assert!(
+            exact_stacks(&stacks, &[Some(stack("minecraft:stick", count))]),
             "{table}"
         );
     }
@@ -425,13 +425,15 @@ fn loot_mod_052_filtered_applies_the_branch_of_the_test() {
     let mut expected = stream(&NAMED.1, table, 0);
     let count = between(&mut expected, 1, 3).expect("a uniform count");
     let count = u8::try_from(count).expect("a small count");
-    assert_eq!(
-        roll_named(
-            "n:filtered",
-            &context(state("minecraft:stone", &[]), None),
-            &BlockHost::none()
-        ),
-        (vec![Some(stack("minecraft:stick", count)), None], expected)
+    let (stacks, random) = roll_named(
+        "n:filtered",
+        &context(state("minecraft:stone", &[]), None),
+        &BlockHost::none(),
+    );
+    assert_eq!(random, expected);
+    assert!(
+        exact_stacks(&stacks, &[Some(stack("minecraft:stick", count)), None]),
+        "{stacks:?}"
     );
 }
 
@@ -476,12 +478,14 @@ fn loot_mod_013_enchanted_count_increase_reads_the_attacker_equipment() {
             ..Around::default()
         };
         let rolled = roll_named(table, &context, &world);
+        let (stacks, random) = rolled;
         assert_eq!(
-            rolled,
-            (
-                vec![Some(stack("minecraft:stick", count))],
-                stream(&NAMED.1, named(table), 0)
-            ),
+            random,
+            stream(&NAMED.1, named(table), 0),
+            "{table} {attacker:?} {weapon:?}"
+        );
+        assert!(
+            exact_stacks(&stacks, &[Some(stack("minecraft:stick", count))]),
             "{table} {attacker:?} {weapon:?}"
         );
     }
@@ -512,6 +516,7 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     };
     let sword = item("minecraft:iron_sword");
     let mut modifiers: Vec<AttributeModifier> = test_item_table()
+        .prototypes()
         .prototype(sword)
         .and_then(|prototype| prototype.get::<AttributeModifiers>())
         .expect("the attribute modifiers of a sword")
@@ -539,16 +544,20 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     let modifiers = AttributeModifiers {
         modifiers: Cow::Owned(modifiers),
     };
-    assert_eq!(
-        roll_named(
-            "n:attributes",
-            &context(state("minecraft:stone", &[]), None),
-            &BlockHost::none()
+    let (stacks, random) = roll_named(
+        "n:attributes",
+        &context(state("minecraft:stone", &[]), None),
+        &BlockHost::none(),
+    );
+    assert_eq!(random, expected);
+    assert!(
+        exact_stacks(
+            &stacks,
+            &[Some(
+                stack("minecraft:iron_sword", 1).set(modifiers, &test_item_table())
+            )]
         ),
-        (
-            vec![Some(stack("minecraft:iron_sword", 1).set(modifiers))],
-            expected
-        )
+        "{stacks:?}"
     );
 }
 
@@ -566,8 +575,9 @@ fn copy_operation_nbt_path_validates_on_load() {
     );
 }
 
-fn effective<T: ItemComponent + 'static>(stack: &ItemStack) -> Option<&T> {
-    test_item_table().effective::<T>(stack)
+fn effective<T: ItemComponent>(stack: &ItemStack) -> Option<T> {
+    let table = test_item_table();
+    StackWithTable::new(stack, &table).get::<T>().cloned()
 }
 
 fn first_named(name: &str, input: &LootContext<'_, ()>) -> ItemStack {
@@ -593,7 +603,7 @@ fn loot_mod_evaluates_enchanting_and_extra_item_modifiers() {
     };
     let book = first_named("n:book_ench", &block_input);
     let active_empty = effective::<Enchantments>(&book).is_none_or(|e| e.entries().is_empty());
-    let book_ok = book.kind == item("minecraft:enchanted_book") && stored(&book) && active_empty;
+    let book_ok = book.kind() == item("minecraft:enchanted_book") && stored(&book) && active_empty;
     assert!(book_ok, "book");
     for name in ["n:rand_cost", "n:levels_book"] {
         let no_cost = effective::<AdditionalTradeCost>(&first_named(name, &chest)).is_none();
@@ -615,7 +625,7 @@ fn loot_mod_evaluates_enchanting_and_extra_item_modifiers() {
     let no_stew = effective::<SuspiciousStewEffects>(&plain).is_none();
     let amplifier = effective::<OminousBottleAmplifier>(&bottle).map(|value| value.0);
     let has_horn = effective::<Instrument>(&horn).is_some();
-    let got_name = effective::<ItemName>(&named_stick) == Some(&ItemName(Text::text("Stick")));
+    let got_name = effective::<ItemName>(&named_stick) == Some(ItemName(Text::text("Stick")));
     assert!(
         potion_ok && stew_ok && no_stew && amplifier == Some(4) && has_horn && got_name,
         "extras"

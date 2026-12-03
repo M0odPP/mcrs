@@ -6,7 +6,7 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::DamageSet;
@@ -64,6 +64,7 @@ impl Plugin for DamagePlugin {
             )
                 .chain()
                 .in_set(TickSet::WorldWrite)
+                .in_set(GameTickSystems)
                 .after(MotionPass),
         );
         app.add_systems(
@@ -76,6 +77,7 @@ impl Plugin for DamagePlugin {
                     .run_if(has_vitals_work)
                     .in_set(VitalsTickSet)
                     .in_set(TickSet::Simulate)
+                    .in_set(GameTickSystems)
                     .before(MotionPass),
                 apply_hits
                     .with_input(ApplyOrder::Queue)

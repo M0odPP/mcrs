@@ -9,26 +9,27 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::{LogLevel, ScheduleBuildSettings, Schedules, SingleThreadedExecutor};
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::loaded_client::UnloadedClient;
-use mcrs_minecraft_engine::persisted_registry::{PersistedRegistry, PersistedSnapshot};
-use mcrs_minecraft_engine::swing::SwingPlayer;
-use mcrs_minecraft_engine::{
-    OwnEquipment, PlayerEquipmentDelta, PublishPlayerTilesSet, UseItemRequest,
-};
 use mcrs_minecraft_engine_item::{
     HolderCommandsExt, ItemCommandsExt, Request, RequestId, SlotRef, Slots, StackCommandsExt,
+};
+use mcrs_minecraft_engine_player::{
+    LoadedClientPlugin, OwnEquipment, PlayerEquipmentDelta, PlayerSwingPlugin,
+    PublishPlayerTilesSet, SwingPlayer, UnloadedClient, UseItemRequest,
+};
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PersistedRegistry, PersistedSnapshot,
 };
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_world::world::dimension_plugin::DimensionPlugin;
 use mcrs_minecraft_equipment::EquipSlot;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{
-    Count, Damage, EntityTypeId, EntityTypeSet, Equippable, EquippableSlot, ItemComponent,
-    ItemStack, Kind,
+use mcrs_minecraft_item_component::{
+    Count, Damage, EntityTypeId, EntityTypeSet, Equippable, EquippableSlot, ItemComponent, Kind,
 };
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::Hand;
@@ -172,13 +173,13 @@ fn setup_app() -> App {
         .insert_resource(bevy_time::TimeUpdateStrategy::FixedTimesteps(1))
         .add_plugins((
             bevy_time::TimePlugin,
-            mcrs_minecraft_engine_world::world::dimension::DimensionPlugin,
+            DimensionPlugin,
             mcrs_minecraft_engine_item::ItemPersistencePlugin,
             mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin,
             mcrs_minecraft_engine_item::ItemPlugin::default(),
             mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin,
-            mcrs_minecraft_engine::loaded_client::LoadedClientPlugin,
-            mcrs_minecraft_engine::swing::PlayerSwingPlugin,
+            LoadedClientPlugin,
+            PlayerSwingPlugin,
             mcrs_minecraft_vanilla_equipment::VanillaEquipmentPlugin,
         ));
     let sim = mcrs_minecraft_engine_world::tick::TickSet::Simulate;

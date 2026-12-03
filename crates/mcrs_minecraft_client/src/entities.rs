@@ -6,25 +6,29 @@ use mcrs_minecraft_client_world::session::session_boundary;
 use mcrs_minecraft_entity_render::{EntityAssets, EntityRenderPlugin};
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::stream::BlockCatalog;
+use crate::block_catalog::BlockCatalog;
 
 pub struct ClientEntityRenderPlugin;
 
 impl Plugin for ClientEntityRenderPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((EntityRenderPlugin, crate::player_skins::PlayerSkinsPlugin))
-            .add_systems(
-                Update,
-                (
-                    clear_entity_assets
-                        .in_set(SessionSet::Clear)
-                        .run_if(session_boundary),
-                    build_entity_assets
-                        .after(SessionSet::Clear)
-                        .run_if(resource_exists::<CurrentRegistries>)
-                        .run_if(mcrs_minecraft_entity_render::entity_passes),
-                ),
-            );
+        app.add_plugins((
+            EntityRenderPlugin,
+            crate::player_skins::PlayerSkinsPlugin,
+            crate::local_player_body::LocalPlayerBodyPlugin,
+        ))
+        .add_systems(
+            Update,
+            (
+                clear_entity_assets
+                    .in_set(SessionSet::Clear)
+                    .run_if(session_boundary),
+                build_entity_assets
+                    .after(SessionSet::Clear)
+                    .run_if(resource_exists::<CurrentRegistries>)
+                    .run_if(mcrs_minecraft_entity_render::entity_passes),
+            ),
+        );
     }
 }
 
@@ -38,6 +42,14 @@ struct Built {
     generation: u32,
 }
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "builds the entity assets once for each change of the registries and returns early on every other run"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(122))]
 fn build_entity_assets(
     mut commands: Commands,
     catalog: Option<Res<BlockCatalog>>,

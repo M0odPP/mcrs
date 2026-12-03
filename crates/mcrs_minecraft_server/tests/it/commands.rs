@@ -15,7 +15,7 @@ use mcrs_minecraft_command_vanilla::{
     Teleport, TeleportPlayer, VanillaCommands, VanillaCommandsPlugin, VanillaContext,
 };
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine::bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_shared::{GameTime, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
@@ -32,7 +32,7 @@ use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
-use mcrs_minecraft_engine::coordinator::clock::{GameTime, WorldClockHostPlugin};
+use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_world::world::storage::block_entity::BlockEntity;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
@@ -159,11 +159,11 @@ pub(crate) fn load_stone_column(server: &mut PlayServer) {
 pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
     use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
     use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
-    use mcrs_minecraft_engine_world::world::lifecycle::stage::SectionStage;
     use mcrs_minecraft_engine_world::world::storage::column::{
         ColumnIndex, ColumnPos, ColumnSections, ColumnSlot,
     };
     use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+    use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
     use mcrs_minecraft_heightmap::{
         MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
     };
@@ -1149,34 +1149,9 @@ fn without_game_time(mut set_times: Vec<ClientboundSetTime>) -> Vec<ClientboundS
     set_times
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the table holds one row for each example of the specification"
-)]
-fn time_changes_and_reads_the_overworld_clock() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
+fn time_set_cases() -> Vec<(&'static str, Text, i64, bool)> {
     let ow = || name(OVERWORLD_CLOCK);
-
-    server.queue(
-        op,
-        &ServerboundChatCommand {
-            command: Bounded("time add 10"),
-        },
-    );
-    let packets = command(&mut server, op, "time add 10");
-    assert_eq!(
-        chats(&packets),
-        [
-            said("commands.time.set.absolute", vec![ow(), 10i64.into()]),
-            said("commands.time.set.absolute", vec![ow(), 20i64.into()]),
-        ],
-        "a second command of one tick sees the change of the first"
-    );
-    assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, 20);
-
-    let cases: Vec<(&str, Text, i64, bool)> = vec![
+    vec![
         (
             "time set 1000",
             said("commands.time.set.absolute", vec![ow(), 1000.into()]),
@@ -1249,6 +1224,12 @@ fn time_changes_and_reads_the_overworld_clock() {
             50_000,
             true,
         ),
+    ]
+}
+
+fn time_query_and_add_cases() -> Vec<(&'static str, Text, i64, bool)> {
+    let ow = || name(OVERWORLD_CLOCK);
+    vec![
         (
             "time query day",
             said(
@@ -1288,6 +1269,12 @@ fn time_changes_and_reads_the_overworld_clock() {
             0,
             true,
         ),
+    ]
+}
+
+fn time_pause_and_rate_cases() -> Vec<(&'static str, Text, i64, bool)> {
+    let ow = || name(OVERWORLD_CLOCK);
+    vec![
         (
             "time pause",
             said("commands.time.pause", vec![ow()]),
@@ -1327,6 +1314,12 @@ fn time_changes_and_reads_the_overworld_clock() {
             0,
             true,
         ),
+    ]
+}
+
+fn time_target_and_limit_cases() -> Vec<(&'static str, Text, i64, bool)> {
+    let ow = || name(OVERWORLD_CLOCK);
+    vec![
         (
             "time of minecraft:overworld query time",
             said("commands.time.query.absolute", vec![ow(), 0i64.into()]),
@@ -1375,7 +1368,37 @@ fn time_changes_and_reads_the_overworld_clock() {
             i64::from(i32::MAX) + 5,
             true,
         ),
-    ];
+    ]
+}
+
+#[test]
+fn time_changes_and_reads_the_overworld_clock() {
+    let mut server = start();
+    let (op, _) = server.join(OPERATOR, "Op");
+    let ow = || name(OVERWORLD_CLOCK);
+
+    server.queue(
+        op,
+        &ServerboundChatCommand {
+            command: Bounded("time add 10"),
+        },
+    );
+    let packets = command(&mut server, op, "time add 10");
+    assert_eq!(
+        chats(&packets),
+        [
+            said("commands.time.set.absolute", vec![ow(), 10i64.into()]),
+            said("commands.time.set.absolute", vec![ow(), 20i64.into()]),
+        ],
+        "a second command of one tick sees the change of the first"
+    );
+    assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, 20);
+
+    let cases = time_set_cases()
+        .into_iter()
+        .chain(time_query_and_add_cases())
+        .chain(time_pause_and_rate_cases())
+        .chain(time_target_and_limit_cases());
     for (line, message, total_ticks, sends) in cases {
         let packets = command(&mut server, op, line);
         assert_eq!(chats(&packets).first(), Some(&message), "{line}");
@@ -1528,7 +1551,7 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
 }
 
 fn seen_by(
-    packets: &[mcrs_minecraft_engine::bus::OutboundPlayerPacket],
+    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
     session: PlayerSession,
 ) -> Vec<PacketPayload> {
     packets
@@ -1759,7 +1782,7 @@ fn execute_in_moves_the_source_player_to_another_dimension() {
 fn anchor_of(server: &mut PlayServer, uuid: Uuid) -> Entity {
     let world = server.app.world_mut();
     world
-        .query::<(Entity, &mcrs_minecraft_engine::game_profile::GameProfile)>()
+        .query::<(Entity, &mcrs_minecraft_engine_shared::GameProfile)>()
         .iter(world)
         .find(|(_, profile)| profile.id == uuid)
         .map(|(anchor, _)| anchor)
@@ -1777,7 +1800,7 @@ fn mode_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> GameMode {
 }
 
 fn told(
-    packets: &[mcrs_minecraft_engine::bus::OutboundPlayerPacket],
+    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
     session: PlayerSession,
 ) -> Vec<Text> {
     packets
@@ -2043,7 +2066,7 @@ fn client_tree_of(
 
 #[test]
 fn the_client_parses_the_tree_it_receives_and_shows_the_usage_of_the_caret() {
-    use mcrs_minecraft_chat_client::{ChatAbilities, CommandInput, Context, Hint};
+    use mcrs_minecraft_chat_client::{ChatAbilities, CommandInput, Context, Hint, RequestIds};
     use mcrs_minecraft_command::{NoLookup, Source};
     let mut server = start();
     let (_, packets) = server.join(OPERATOR, "Op");
@@ -2057,8 +2080,13 @@ fn the_client_parses_the_tree_it_receives_and_shows_the_usage_of_the_caret() {
         completions: &[],
     };
     let mut input = CommandInput::default();
+    let mut ids = RequestIds::default();
     let mut lines = |line: &str| -> Vec<String> {
-        assert_eq!(input.refresh(line, line.len(), &cx), None, "{line}");
+        assert_eq!(
+            input.refresh(line, line.len(), &cx, &mut ids),
+            None,
+            "{line}"
+        );
         input
             .hints()
             .iter()
@@ -2079,7 +2107,7 @@ fn the_client_parses_the_tree_it_receives_and_shows_the_usage_of_the_caret() {
     );
     assert_eq!(lines("/gamemode creative "), ["[<target>]"]);
     let line = "/execute in minecraft:the_end run tp @s ";
-    assert_eq!(input.refresh(line, line.len(), &cx), None);
+    assert_eq!(input.refresh(line, line.len(), &cx, &mut ids), None);
     let [Hint::Error(error)] = input.hints() else {
         panic!("{:?}", input.hints());
     };
@@ -2160,6 +2188,7 @@ fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
         Limits::default(),
     );
     let (op, joined) = server.join(OPERATOR, "Op");
+    server.load(op);
     let overworld = server.dim;
     accept_teleports(&mut server, overworld, op, &teleport_ids(&joined));
     let end = host_app::label_of(&server.app, "minecraft:the_end");
@@ -2175,6 +2204,7 @@ fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
         let ids = teleport_ids(&command(&mut server, op, line));
         assert_eq!(ids.len(), 1, "{line}: one position per move");
         accept_teleports(&mut server, dim, op, &ids);
+        server.load(op);
         let packets = server.send(
             op,
             &ServerboundMovePlayerPos {
@@ -2199,6 +2229,7 @@ fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
     use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
     let mut server = start();
     let (op, joined) = server.join(OPERATOR, "Op");
+    server.load(op);
     let ids = teleport_ids(&command(&mut server, op, "tp @s 2 64 2"));
     let pending = [teleport_ids(&joined), ids].concat();
     let step = DVec3::new(3.0, 64.0, 2.0);

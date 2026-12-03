@@ -6,10 +6,10 @@ use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_engine::tile_events::TileEvents;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_physics::MobPublish;
+use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_world::block_drops::ItemDropped;
 use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -21,6 +21,7 @@ use crate::collect_items::Claimed;
 use crate::collect_items::collect_items;
 use crate::item_spawn_request::ItemSpawnRequest;
 use crate::item_spawn_request::spawn_requested;
+use crate::launch_sequence::LaunchSequence;
 use crate::merge_items::Merged;
 use crate::merge_items::merge_items;
 use crate::publish_items::Released;
@@ -52,6 +53,7 @@ impl Plugin for ItemEntityPlugin {
             .init_resource::<TileEvents>()
             .init_resource::<Claimed>()
             .init_resource::<Merged>()
+            .init_resource::<LaunchSequence>()
             .add_message::<PickedUp>()
             .add_message::<ItemSpawnRequest>()
             .configure_sets(

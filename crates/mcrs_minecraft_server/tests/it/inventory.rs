@@ -7,18 +7,19 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
-use mcrs_minecraft_engine::bus::InboundPlayerDespawn;
-use mcrs_minecraft_engine::channel_types::ToDim;
-use mcrs_minecraft_engine::persisted_registry::{PersistedRegistry, PersistedSnapshot};
+use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, Selected, Slots};
 use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
 use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, ItemStack, Kind, WireStackWithLength};
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -118,6 +119,8 @@ fn join(server: &mut PlayServer, uuid: Uuid, dat: &PlayerDat) -> Entity {
     };
     let anchor = host_app::admit_with_file(&mut server.app, server.dim, &arrival, &file);
     server.ticks(anchor, 3);
+    server.load(anchor);
+    server.ticks(anchor, 1);
     anchor
 }
 
@@ -390,4 +393,39 @@ fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
     crossed[0] = at(0, Item::Stone, 10);
     assert_eq!(stacks(world, arrived), crossed);
     assert_eq!(dropped(server.world_in(overworld)), [at(0, Item::Dirt, 64)]);
+}
+
+#[test]
+fn pld_dth_006_a_dead_player_picks_up_no_item_entity() {
+    let mut server = start(&[OVERWORLD]);
+    let mut dat = file(&[]);
+    dat.root.put_float("Health", 0.0);
+    let anchor = join(&mut server, Uuid::new_v4(), &dat);
+    let world = server.world();
+    world
+        .commands()
+        .spawn_stack(ItemStack::new(
+            Kind(Item::Stone.id().number()),
+            Count::new(3).unwrap(),
+        ))
+        .launch(Launch {
+            source: BirthSource::Block(BlockPos::new(8, 64, 8)),
+            form: Form::Fixed(Start {
+                position: FEET,
+                velocity: DVec3::ZERO,
+            }),
+            values: ItemEntity::default(),
+        });
+    world.flush();
+    server.ticks(anchor, 3);
+
+    let player = server.player(anchor);
+    let world = server.world();
+    assert_eq!(stacks(world, player), []);
+    let lying: Vec<u8> = world
+        .query_filtered::<&Count, With<ItemEntity>>()
+        .iter(world)
+        .map(|count| count.get())
+        .collect();
+    assert_eq!(lying, [3]);
 }

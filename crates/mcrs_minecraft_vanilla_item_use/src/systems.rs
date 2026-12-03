@@ -7,19 +7,19 @@ use bevy_ecs::message::{Message, MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Populated, Query, Res, SystemParam};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::bus::{PacketPayload, to};
-use mcrs_minecraft_engine::loaded_client::UnloadedClient;
-use mcrs_minecraft_engine::network_id::player_network_id;
-use mcrs_minecraft_engine::player_sprinting::PlayerSprinting;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::{LivingFlags, UsingItem};
 use mcrs_minecraft_engine_item::{Selected, Slots, StackCommandsExt, Stacks};
+use mcrs_minecraft_engine_player::{
+    self as engine_player, LivingFlags, PlayerFileState, PlayerSprinting, UnloadedClient, UsingItem,
+};
 use mcrs_minecraft_engine_registries::RegistryNames;
+use mcrs_minecraft_engine_shared::{self as engine_shared, PacketPayload};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::{HOTBAR, OFF_HAND};
-use mcrs_minecraft_item_stack::{BlocksAttacks, Consumable, ConsumeEffect, Food, Kind, UseEffects};
+use mcrs_minecraft_item_component::{
+    BlocksAttacks, Consumable, ConsumeEffect, Food, Kind, UseEffects,
+};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_use::{
     SprintPolicy, UseHand, UseKind, UseOutcome, UseSpec, cancel_on_slot_change, release_use,
@@ -367,10 +367,10 @@ fn complete_use(finish: FinishUseItem, context: &mut FinishContext<'_, '_>) {
     let actor_transform = *actor_transform;
     let creative = is_creative(game_mode);
 
-    context.sounds.packets.write(to(
+    context.sounds.packets.write(engine_shared::to(
         owner.0,
         PacketPayload::EntityEvent(ClientboundEntityEvent {
-            entity_id: player_network_id(owner.0),
+            entity_id: engine_player::player_network_id(owner.0),
             entity_status: ClientboundEntityEvent::USE_ITEM_FINISH,
         }),
     ));

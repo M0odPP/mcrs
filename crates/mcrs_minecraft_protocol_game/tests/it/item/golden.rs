@@ -4,13 +4,13 @@ use mcrs_minecraft_engine_registries::RegistryNames;
 use mcrs_minecraft_engine_registries::test_item_table;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_stack::ComponentType;
+use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::HashedStack;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_stack::hash_stack;
@@ -186,7 +186,7 @@ fn sword() -> VarInt {
 fn sword_stack(
     names: &RegistryNames<'_>,
     with_transient: bool,
-) -> Result<Option<ItemStack>, WireError> {
+) -> Result<Option<ItemTemplate>, WireError> {
     let mut bytes = Vec::new();
     VarInt(1).encode(&mut bytes).unwrap();
     sword().encode(&mut bytes).unwrap();

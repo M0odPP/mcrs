@@ -9,10 +9,9 @@ use mcrs_minecraft_environment::{AttributeValue, WorldClock};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::enchantment::Enchantment;
+use mcrs_minecraft_item_component::{Count, EnchantmentId, EnchantmentLevel, Enchantments, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{
-    Count, EnchantmentId, EnchantmentLevel, Enchantments, ItemStack, Kind,
-};
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::loot::LootTable;
 use mcrs_minecraft_loot_condition::{
@@ -71,7 +70,10 @@ pub fn tool(name: &str, enchantments: &[(&str, u8)]) -> ItemStack {
         enchantment: enchantment(name),
         level: NonZeroU8::new(level).expect("a level above 0"),
     });
-    stack.set(Enchantments::new(levels).expect("distinct enchantments"))
+    stack.set(
+        Enchantments::new(levels).expect("distinct enchantments"),
+        &test_item_table(),
+    )
 }
 
 pub fn context(state: BlockStateId, tool: Option<&ItemStack>) -> LootContext<'_, ()> {
@@ -111,9 +113,9 @@ pub fn names(stacks: impl IntoIterator<Item = Option<ItemStack>>) -> Vec<(String
             let Some(stack) = stack else {
                 return (String::new(), 0);
             };
-            let id = Id::<Item>::checked(stack.kind.0, items.len()).expect("an item id");
+            let id = Id::<Item>::checked(stack.kind().0, items.len()).expect("an item id");
             let name = items.name(id).expect("a named item");
-            (name.as_str().to_owned(), stack.count.get())
+            (name.as_str().to_owned(), stack.count().get())
         })
         .collect()
 }
@@ -197,4 +199,10 @@ impl BlockEntityView for Around<'_> {
             .get(usize::from(slot))
             .map(|item| item.as_ref().map_or(ItemSubject::Empty, ItemSubject::Stack))
     }
+}
+
+pub fn exact_stacks(left: &[Option<ItemStack>], right: &[Option<ItemStack>]) -> bool {
+    left.len() == right.len()
+        && (left.iter().zip(right))
+            .all(|(left, right)| ItemStack::exact_option(left.as_ref(), right.as_ref()))
 }

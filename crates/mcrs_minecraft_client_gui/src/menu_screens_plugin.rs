@@ -1,14 +1,7 @@
 use bevy::input::InputSystems;
-use bevy::input::common_conditions::input_just_pressed;
-use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
-use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{WidgetEvent, WidgetId};
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_client_world::screen::{
-    AccessibilityParent, ControlsParent, CreateWorldParent, Screen,
-};
+use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_client_world::session::{LocalServerStopped, OpenLocalWorld};
 use mcrs_minecraft_client_world::world_list::{
     CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreFailed, WorldTypes,
@@ -16,36 +9,34 @@ use mcrs_minecraft_client_world::world_list::{
 use mcrs_minecraft_network::client::{ConnectionEnded, LeaveRequest};
 use time::UtcOffset;
 
-use crate::accessibility_settings_screen;
-use crate::controls_screen;
-use crate::create_world_screen::{self, NewWorldForm};
-use crate::cursor_grab::grab;
-use crate::delete_world_screen;
-use crate::disconnected_screen;
+use crate::create_world_screen::NewWorldForm;
 use crate::follow_create_world::{follow_create_world, on_create_world};
 use crate::follow_list_answer::follow_list_answer;
 use crate::follow_menu_events::{DeleteTarget, follow_menu_events};
-use crate::language::ClientLanguage;
 use crate::menu::Menu;
-use crate::menu_draw::WorldPresence;
-use crate::menu_event::MenuEvent;
-use crate::menu_input::modifiers;
+use crate::menu_draw::MenuLayer;
 use crate::menu_input_systems::MenuInputSystems;
-use crate::menu_options_systems::MenuOptionsSystems;
-use crate::mouse_settings_screen;
-use crate::option_sub_screen;
-use crate::options_screen;
-use crate::pause_screen;
-use crate::project_menu::{MenuExtent, SingleplayerActive, max_gui_scale, project_menu};
-use crate::scene::GuiAtlas;
-use crate::select_world_screen;
+use crate::message_screen::MessageLayer;
+use crate::options_plugin::OptionsPlugin;
+use crate::pause_plugin::PausePlugin;
+use crate::project_menu::{SingleplayerActive, menu_pending, project_menu};
+use crate::screen_bridge::{ScreenBridge, close_screen_bridge, project_bridge_backdrop};
 use crate::session_screens::{DisconnectReason, follow_session, show_failed_start};
-use crate::title_draw::TitleScreenState;
-use crate::title_screen;
-use crate::video_settings_screen::{self, wheel_gui_scale};
+use crate::session_screens_plugin::SessionScreensPlugin;
+use crate::title_draw::TitleLayer;
+use crate::title_plugin::TitlePlugin;
+use crate::title_screen::TitleScreen;
 use crate::world_entry::LocalOffset;
-use crate::world_list_error_screen;
 use crate::world_rows::{PreselectedWorld, project_world_rows};
+use mcrs_minecraft_font::ClientLanguage;
+use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_scene::GuiPhase;
+use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_screen::ScreenStack;
+use mcrs_minecraft_gui_screen::TopScreen;
+use mcrs_minecraft_gui_screen::WorldShown;
+use mcrs_minecraft_gui_screen::despawn_without_entry;
 
 pub struct MenuScreensPlugin {
     pub preselected_world: Option<String>,
@@ -58,12 +49,11 @@ impl Plugin for MenuScreensPlugin {
         app.insert_resource(PreselectedWorld(self.preselected_world.clone()))
             .insert_resource(LocalOffset(self.utc_offset))
             .insert_resource(SingleplayerActive(self.singleplayer))
-            .init_resource::<MenuExtent>()
             .init_resource::<DeleteTarget>()
             .init_resource::<WorldList>()
             .init_resource::<WorldTypes>()
             .init_resource::<NewWorldForm>()
-            .init_resource::<TitleScreenState>()
+            .init_resource::<mcrs_minecraft_gui_scene::GuiFade>()
             .init_resource::<DisconnectReason>()
             .add_message::<OpenLocalWorld>()
             .add_message::<LocalServerStopped>()
@@ -74,35 +64,49 @@ impl Plugin for MenuScreensPlugin {
             .add_message::<DeleteWorld>()
             .add_message::<CreateWorld>()
             .add_message::<WorldStoreFailed>()
+            .add_plugins((
+                OptionsPlugin,
+                PausePlugin,
+                TitlePlugin,
+                SessionScreensPlugin,
+            ))
+            .add_observer(despawn_without_entry::<ScreenBridge>)
             .add_systems(
                 PreUpdate,
                 (
                     (
-                        open_pause_screen.run_if(
-                            input_just_pressed(KeyCode::Escape)
-                                .and_then(any_with_component::<Player>),
-                        ),
-                        ctrl_wheel_gui_scale
-                            .run_if(resource_equals(Screen::VideoSettings))
-                            .in_set(MenuOptionsSystems),
                         follow_session.run_if(
                             not(resource_equals(Screen::None))
+                                .or_else(|stack: Res<ScreenStack>| !stack.is_empty())
                                 .or_else(on_message::<ConnectionEnded>)
                                 .or_else(on_message::<LocalServerStopped>),
                         ),
                         project_menu.run_if(
-                            resource_exists::<GuiAtlas>
+                            resource_exists::<GuiAtlasLayout>
                                 .and_then(resource_exists::<ClientLanguage>)
                                 .and_then(
                                     resource_changed::<Screen>
-                                        .or_else(resource_changed::<MenuExtent>)
+                                        .or_else(resource_changed::<GuiSize>)
                                         .or_else(resource_changed::<ClientOptions>)
                                         .or_else(resource_changed::<ClientLanguage>)
                                         .or_else(resource_changed::<NewWorldForm>)
                                         .or_else(resource_changed::<WorldTypes>)
-                                        .or_else(not(resource_exists::<Menu>)),
+                                        .or_else(menu_pending)
+                                        .or_else(
+                                            any_match_filter::<(
+                                                With<ScreenBridge>,
+                                                Added<TopScreen>,
+                                            )>,
+                                        )
+                                        .or_else(resource_changed::<WorldShown>),
                                 ),
                         ),
+                        project_bridge_backdrop.run_if(resource_changed::<Screen>.or_else(
+                            any_match_filter::<(
+                                With<ScreenBridge>,
+                                Or<(Added<ScreenBridge>, Changed<Menu>)>,
+                            )>,
+                        )),
                     )
                         .chain()
                         .after(InputSystems)
@@ -111,268 +115,160 @@ impl Plugin for MenuScreensPlugin {
                         follow_list_answer.run_if(resource_equals(Screen::SelectWorld)),
                         project_world_rows.run_if(
                             resource_equals(Screen::SelectWorld)
-                                .and_then(resource_exists::<GuiAtlas>)
+                                .and_then(resource_exists::<GuiAtlasLayout>)
                                 .and_then(resource_exists::<ClientLanguage>),
                         ),
-                        write_menu_options.in_set(MenuOptionsSystems),
                         show_failed_start.run_if(on_message::<WorldStoreFailed>),
                         follow_create_world.run_if(on_create_world),
                         follow_menu_events,
                     )
                         .chain()
                         .after(MenuInputSystems)
-                        .run_if(resource_exists::<Menu>),
+                        .run_if(any_match_filter::<(With<Menu>, With<TopScreen>)>),
+                    close_screen_bridge.after(follow_menu_events).run_if(
+                        resource_equals(Screen::None).and_then(any_with_component::<ScreenBridge>),
+                    ),
                 ),
             );
+        add_screen_draws(app);
     }
 }
 
-fn parent(screen: Screen, world: WorldPresence) -> Screen {
-    match screen {
-        Screen::Options => match world {
-            WorldPresence::InWorld => Screen::Pause,
-            WorldPresence::NoWorld => Screen::Title,
-        },
-        Screen::AccessibilitySettings(AccessibilityParent::Title) => Screen::Title,
-        Screen::VideoSettings
-        | Screen::AccessibilitySettings(AccessibilityParent::Options)
-        | Screen::Controls(ControlsParent::Options) => Screen::Options,
-        Screen::Controls(ControlsParent::AccessibilitySettings(parent)) => {
-            Screen::AccessibilitySettings(parent)
-        }
-        Screen::MouseSettings(parent) => Screen::Controls(parent),
-        Screen::SelectWorld | Screen::CreateWorld(CreateWorldParent::Title) => Screen::Title,
-        Screen::DeleteWorldConfirmation | Screen::CreateWorld(CreateWorldParent::SelectWorld) => {
-            Screen::SelectWorld
-        }
-        Screen::None
-        | Screen::Title
-        | Screen::Menu
-        | Screen::GameModeSwitcher(_)
-        | Screen::Chat
-        | Screen::Pause
-        | Screen::Death
-        | Screen::Message(_)
-        | Screen::LevelLoading
-        | Screen::Disconnected
-        | Screen::WorldListError => Screen::None,
-    }
-}
-
-fn target(shown: Screen, widget: WidgetId, world: WorldPresence) -> Option<Screen> {
-    match (shown, widget) {
-        (Screen::Pause, pause_screen::OPTIONS) | (Screen::Title, title_screen::OPTIONS) => {
-            Some(Screen::Options)
-        }
-        (Screen::Title, title_screen::ACCESSIBILITY) => {
-            Some(Screen::AccessibilitySettings(AccessibilityParent::Title))
-        }
-        (Screen::Options, options_screen::VIDEO) => Some(Screen::VideoSettings),
-        (Screen::Options, options_screen::ACCESSIBILITY) => {
-            Some(Screen::AccessibilitySettings(AccessibilityParent::Options))
-        }
-        (Screen::Options, options_screen::CONTROLS) => {
-            Some(Screen::Controls(ControlsParent::Options))
-        }
-        (Screen::AccessibilitySettings(parent), accessibility_settings_screen::CONTROLS) => Some(
-            Screen::Controls(ControlsParent::AccessibilitySettings(parent)),
-        ),
-        (Screen::Controls(parent), controls_screen::MOUSE_SETTINGS) => {
-            Some(Screen::MouseSettings(parent))
-        }
-        (Screen::Disconnected, disconnected_screen::BACK)
-        | (Screen::WorldListError, world_list_error_screen::CANCEL)
-        | (Screen::SelectWorld, select_world_screen::BACK) => Some(Screen::Title),
-        (Screen::Title, title_screen::SINGLEPLAYER) => Some(Screen::SelectWorld),
-        (Screen::SelectWorld, select_world_screen::DELETE) => Some(Screen::DeleteWorldConfirmation),
-        (Screen::SelectWorld, select_world_screen::CREATE) => {
-            Some(Screen::CreateWorld(CreateWorldParent::SelectWorld))
-        }
+fn add_screen_draws(app: &mut App) {
+    app.add_systems(
+        PostUpdate,
         (
-            Screen::DeleteWorldConfirmation,
-            delete_world_screen::DELETE | delete_world_screen::CANCEL,
-        ) => Some(Screen::SelectWorld),
-        (Screen::Pause, pause_screen::BACK_TO_GAME)
-        | (Screen::Options, options_screen::DONE)
-        | (Screen::CreateWorld(_), create_world_screen::CANCEL)
-        | (
-            Screen::VideoSettings
-            | Screen::AccessibilitySettings(_)
-            | Screen::Controls(_)
-            | Screen::MouseSettings(_),
-            option_sub_screen::DONE,
-        ) => Some(parent(shown, world)),
-        _ => None,
-    }
-}
-
-pub(crate) fn next_screen(shown: Screen, event: MenuEvent, world: WorldPresence) -> Option<Screen> {
-    match event {
-        MenuEvent::CloseRequested
-            if matches!(
-                shown,
-                Screen::Title
-                    | Screen::Death
-                    | Screen::Message(_)
-                    | Screen::LevelLoading
-                    | Screen::Disconnected
-                    | Screen::WorldListError
-            ) =>
-        {
-            None
-        }
-        MenuEvent::CloseRequested => Some(parent(shown, world)),
-        MenuEvent::Widget(WidgetEvent::Activated { widget, .. }) => target(shown, widget, world),
-        MenuEvent::Widget(_) | MenuEvent::Confirmed => None,
-    }
-}
-
-pub(crate) fn world_presence(players: &Query<(), With<Player>>) -> WorldPresence {
-    if players.is_empty() {
-        WorldPresence::NoWorld
-    } else {
-        WorldPresence::InWorld
-    }
-}
-
-fn open_pause_screen(
-    mut screen: ResMut<Screen>,
-    mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
-) {
-    if *screen == Screen::None {
-        *screen = Screen::Pause;
-        grab(&mut cursor, false);
-    }
-}
-
-fn ctrl_wheel_gui_scale(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut scroll: ResMut<AccumulatedMouseScroll>,
-    mut options: ResMut<ClientOptions>,
-    menu: Option<ResMut<Menu>>,
-    window: Single<&Window, With<PrimaryWindow>>,
-) {
-    if !modifiers(&keys).control || scroll.delta.y == 0.0 {
-        return;
-    }
-    let y = std::mem::take(&mut scroll.delta.y);
-    if let Some(scale) = wheel_gui_scale(options.gui_scale, max_gui_scale(&window), y) {
-        options
-            .reborrow()
-            .map_unchanged(|options| &mut options.gui_scale)
-            .set_if_neq(scale);
-        if let Some(mut menu) = menu {
-            menu.widgets.set_scroll_offset(option_sub_screen::LIST, 0.0);
-        }
-    }
-}
-
-fn write_menu_options(
-    mut events: MessageReader<MenuEvent>,
-    screen: Res<Screen>,
-    mut menu: ResMut<Menu>,
-    mut options: ResMut<ClientOptions>,
-    keys: Res<ButtonInput<KeyCode>>,
-    (window, players): (
-        Single<&Window, With<PrimaryWindow>>,
-        Query<(), With<Player>>,
-    ),
-    mut changes: Local<Vec<WidgetEvent>>,
-) {
-    let world = world_presence(&players);
-    for event in events.read() {
-        match *event {
-            MenuEvent::Widget(change @ WidgetEvent::ValueChanged { .. }) => changes.push(change),
-            event if next_screen(*screen, event, world).is_some() => {
-                menu.widgets.apply_deferred(u64::MAX, &mut changes);
-            }
-            _ => {}
-        }
-    }
-    let mut next = *options;
-    for change in changes.drain(..) {
-        let WidgetEvent::ValueChanged { widget } = change else {
-            continue;
-        };
-        let Some(widget) = menu.widgets.get(widget) else {
-            continue;
-        };
-        match *screen {
-            Screen::Options => options_screen::write_option(&mut next, widget),
-            Screen::VideoSettings => video_settings_screen::write_option(
-                &mut next,
-                widget,
-                max_gui_scale(&window),
-                modifiers(&keys),
-            ),
-            Screen::AccessibilitySettings(_) => {
-                accessibility_settings_screen::write_option(&mut next, widget);
-            }
-            Screen::MouseSettings(_) => mouse_settings_screen::write_option(&mut next, widget),
-            Screen::None
-            | Screen::Title
-            | Screen::Menu
-            | Screen::GameModeSwitcher(_)
-            | Screen::Chat
-            | Screen::Pause
-            | Screen::Death
-            | Screen::Controls(_)
-            | Screen::Message(_)
-            | Screen::LevelLoading
-            | Screen::Disconnected
-            | Screen::WorldListError
-            | Screen::SelectWorld
-            | Screen::DeleteWorldConfirmation
-            | Screen::CreateWorld(_) => {}
-        }
-    }
-    options.set_if_neq(next);
+            (
+                crate::menu_draw::draw.run_if(
+                    layer_stale::<MenuLayer>()
+                        .or_else(any_match_filter::<Changed<Menu>>)
+                        .or_else(any_component_removed::<Menu>)
+                        .or_else(any_match_filter::<Added<TopScreen>>)
+                        .or_else(resource_changed::<WorldShown>),
+                ),
+                crate::message_screen::draw.run_if(
+                    layer_stale::<MessageLayer>()
+                        .or_else(resource_changed::<Screen>)
+                        .or_else(resource_exists_and_changed::<WorldTypes>)
+                        .or_else(resource_exists_and_changed::<ClientLanguage>),
+                ),
+                crate::title_draw::draw.run_if(layer_stale::<TitleLayer>()),
+            )
+                .chain()
+                .in_set(GuiPhase::Draw),
+            crate::title_draw::project_title_fade
+                .in_set(GuiPhase::Draw)
+                .run_if(
+                    any_match_filter::<(With<TitleScreen>, With<TopScreen>, With<Menu>)>
+                        .or_else(resource_changed::<ScreenStack>),
+                ),
+        ),
+    );
 }
 
 #[cfg(test)]
 mod tests {
     mod jar {
-        use std::sync::Arc;
 
         use bevy::input::keyboard::{Key, KeyboardInput};
-        use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
+        use bevy::input::mouse::{MouseButtonInput, MouseScrollUnit, MouseWheel};
         use bevy::input::touch::TouchPhase;
         use bevy::input::{ButtonState, InputPlugin};
         use bevy::time::Real;
-        use bevy::window::CursorGrabMode;
-        use mcrs_minecraft_client_widget::{GuiRect, Widget};
+        use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+        use mcrs_minecraft_client_widget::{GuiRect, Widget, WidgetValue};
         use mcrs_minecraft_client_world::session::{
             LocalServer, LocalServerPhase, LocalWorldOrigin,
         };
         use mcrs_minecraft_model::resource_set::ResourceSet;
         use time::UtcOffset;
 
+        use mcrs_minecraft_client_widget::WidgetId;
+        use mcrs_minecraft_client_world::player::Player;
+        use mcrs_minecraft_client_world::screen::ScreenMessage;
+
         use super::super::*;
-        use crate::accessibility_settings_screen::accessibility_settings_screen;
+        use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
         use crate::controls_screen::controls_screen;
-        use crate::font::corpus_font;
+        use crate::corpus_language::corpus_language;
+        use crate::game_mode_switcher::GameModeSwitcher;
         use crate::menu_plugin::MenuPlugin;
         use crate::menu_test_app::{
-            ATLAS, GUI, caption, click, game_app, grab_mode, screen, tap_escape,
+            Stacked, caption, click, game_app, grab_mode, insert_gui_assets, screen, shown_menu,
+            stacked, tap_escape,
         };
-        use crate::mouse_settings_screen::mouse_settings_screen;
-        use crate::options_screen::options_screen;
+        use crate::mouse_settings_screen::{self, mouse_settings_screen};
+        use crate::option_sub_screen;
+        use crate::options_screen::{self, options_screen};
         use crate::pause_screen::pause_screen;
-        use crate::scene::{GuiConfig, GuiScene, GuiSize};
-        use crate::video_settings_screen::video_settings_screen;
+        use crate::video_settings_screen::{self, video_settings_screen};
+        use mcrs_minecraft_game_mode::GameMode;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_scene::GuiConfig;
+        use mcrs_minecraft_gui_scene::GuiPointer;
+        use mcrs_minecraft_gui_scene::GuiSize;
+        use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
         #[test]
         fn escape_opens_the_pause_screen_and_back_to_game_takes_the_mouse_again() {
             let mut app = game_app();
             tap_escape(&mut app);
-            assert_eq!(screen(&app), Screen::Pause);
+            assert_eq!(stacked(&app), [Stacked::Pause]);
             assert_eq!(grab_mode(&mut app), CursorGrabMode::None);
-            assert!(app.world().contains_resource::<Menu>());
+            assert!(shown_menu(app.world()).is_some());
 
             click(&mut app, 150, 90);
+            assert!(stacked(&app).is_empty());
+            assert_eq!(grab_mode(&mut app), CursorGrabMode::Locked);
+            assert!(shown_menu(app.world()).is_none());
+        }
+
+        #[test]
+        fn the_screen_stack_is_empty_in_the_frame_the_pause_screen_closes() {
+            type Press = fn(&mut App);
+            let escape: Press = |app| hold_key(app, KeyCode::Escape, Key::Escape);
+            let back_to_game: Press = |app| {
+                app.world_mut()
+                    .resource_mut::<GuiPointer>()
+                    .set_if_neq(GuiPointer::new(IVec2::new(150, 90).as_dvec2()));
+                app.world_mut().write_message(MouseButtonInput {
+                    button: MouseButton::Left,
+                    state: ButtonState::Pressed,
+                    window: Entity::PLACEHOLDER,
+                });
+            };
+            for (case, press) in [("escape", escape), ("back to game", back_to_game)] {
+                let mut app = game_app();
+                tap_escape(&mut app);
+                assert!(
+                    !app.world().resource::<ScreenStack>().is_empty(),
+                    "{case}: the pause screen is on the stack"
+                );
+                press(&mut app);
+                app.update();
+                assert_eq!(grab_mode(&mut app), CursorGrabMode::Locked, "{case}");
+                assert!(
+                    app.world().resource::<ScreenStack>().is_empty(),
+                    "{case}: the stack after one frame"
+                );
+            }
+        }
+
+        #[test]
+        fn escape_closes_an_open_switcher_without_opening_the_pause_screen() {
+            let mut app = game_app();
+            app.world_mut().spawn(GameModeSwitcher(GameMode::Creative));
+            app.update();
+            app.world_mut()
+                .query_filtered::<&mut CursorOptions, With<PrimaryWindow>>()
+                .single_mut(app.world_mut())
+                .unwrap()
+                .grab_mode = CursorGrabMode::Locked;
+            tap_escape(&mut app);
             assert_eq!(screen(&app), Screen::None);
             assert_eq!(grab_mode(&mut app), CursorGrabMode::Locked);
-            assert!(!app.world().contains_resource::<Menu>());
+            assert!(app.world().resource::<ScreenStack>().is_empty());
         }
 
         #[test]
@@ -380,6 +276,7 @@ mod tests {
             let mut app = App::new();
             app.add_plugins((
                 InputPlugin,
+                GuiScreenPlugin,
                 MenuPlugin,
                 MenuScreensPlugin {
                     preselected_world: None,
@@ -389,33 +286,32 @@ mod tests {
             ))
             .insert_resource(GuiConfig {
                 scale: 1,
-                cursor: Some(IVec2::ZERO),
+                cursor: None,
                 frozen_ticks: None,
                 advanced_tooltips: false,
             })
-            .insert_resource(GuiScene {
-                size: GuiSize {
-                    width: GUI.width,
-                    height: GUI.height,
-                    scale: 1,
-                },
-                ..GuiScene::default()
+            .insert_resource(GuiSize {
+                width: GUI.width,
+                height: GUI.height,
+                scale: 1,
             })
+            .insert_resource(GuiPointer::default())
             .init_resource::<ClientOptions>()
             .init_resource::<Screen>()
             .init_resource::<Time<Real>>();
             app.world_mut().spawn((Window::default(), PrimaryWindow));
             app.world_mut().spawn(Player);
+            app.insert_resource(WorldShown::Shown);
             app.update();
-            let atlas = GuiAtlas(Arc::clone(&ATLAS));
-            let language = ClientLanguage::load(ResourceSet::corpus()).unwrap();
+            let language = ClientLanguage::load(ResourceSet::corpus().files()).unwrap();
             tap_escape(&mut app);
-            assert_eq!(screen(&app), Screen::Pause);
-            assert!(!app.world().contains_resource::<Menu>());
+            assert_eq!(stacked(&app), [Stacked::Pause]);
+            assert!(shown_menu(app.world()).is_none());
 
-            app.insert_resource(atlas).insert_resource(language);
+            insert_gui_assets(app.world_mut());
+            app.insert_resource(language);
             app.update();
-            assert!(app.world().contains_resource::<Menu>());
+            assert!(shown_menu(app.world()).is_some());
         }
 
         #[test]
@@ -423,9 +319,22 @@ mod tests {
             let mut app = game_app();
             tap_escape(&mut app);
             click(&mut app, 150, 110);
-            assert_eq!(screen(&app), Screen::Options);
+            let pause = Stacked::Pause;
+            assert_eq!(stacked(&app), [pause, Stacked::Options]);
             click(&mut app, 200, 220);
-            assert_eq!(screen(&app), Screen::Pause);
+            assert_eq!(stacked(&app), [pause]);
+            assert_eq!(shown_menu(app.world()).unwrap().widgets.focused(), None);
+        }
+
+        #[test]
+        fn a_new_screen_under_the_options_closes_them() {
+            let mut app = game_app();
+            open_sub_screen(&mut app, &[CONTROLS_BUTTON]);
+            let saving = Screen::Message(ScreenMessage::SavingWorld);
+            *app.world_mut().resource_mut::<Screen>() = saving;
+            app.update();
+            assert_eq!(stacked(&app), [Stacked::Bridge(saving)]);
+            assert!(shown_menu(app.world()).is_some());
         }
 
         #[test]
@@ -448,17 +357,20 @@ mod tests {
                 origin: LocalWorldOrigin::Opened,
             });
             tap_escape(&mut app);
-            assert_eq!(caption(&app, pause_screen::LAST), "Save and Quit to Title");
+            assert_eq!(
+                caption(&app, crate::pause_screen::LAST),
+                "Save and Quit to Title"
+            );
             click(&mut app, 150, 135);
             assert_eq!(app.should_exit(), None);
             assert!(!app.world().resource::<Messages<LeaveRequest>>().is_empty());
-            let menu = app.world().resource::<Menu>();
-            assert!(!menu.widgets.get(pause_screen::LAST).unwrap().active);
+            let menu = shown_menu(app.world()).unwrap();
+            assert!(!menu.widgets.get(crate::pause_screen::LAST).unwrap().active);
         }
 
         #[test]
         fn the_widgets_sit_where_the_screens_place_them() {
-            let language = ClientLanguage::corpus();
+            let language = corpus_language();
             let font = corpus_font();
             let pause = pause_screen(GUI, language, font, "menu.returnToMenu").unwrap();
             let options = options_screen(GUI, language, font, 70).unwrap();
@@ -763,15 +675,14 @@ mod tests {
 
             resize_window(&mut app, 1920, 1080);
             app.world_mut()
-                .resource_mut::<GuiScene>()
-                .map_unchanged(|scene| &mut scene.size)
+                .resource_mut::<GuiSize>()
                 .set_if_neq(GuiSize {
                     width: GUI.width,
                     height: 150,
                     scale: 1,
                 });
             let list_offset = |app: &App| {
-                let menu = app.world().resource::<Menu>();
+                let menu = shown_menu(app.world()).unwrap();
                 menu.widgets
                     .get(option_sub_screen::LIST)
                     .and_then(Widget::scroll_offset)
@@ -788,20 +699,34 @@ mod tests {
         }
 
         #[test]
+        fn a_wheel_scale_change_updates_the_open_cycle_button() {
+            let mut app = game_app();
+            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
+            resize_window(&mut app, 1920, 1080);
+            ctrl_wheel(&mut app, -1.0);
+            let stored = app.world().resource::<ClientOptions>().gui_scale;
+            assert_ne!(stored, 0, "the wheel moved the scale off Auto");
+            let menu = shown_menu(app.world()).unwrap();
+            assert_eq!(
+                menu.widgets.value(video_settings_screen::GUI_SCALE),
+                Some(WidgetValue::Choice(stored as usize))
+            );
+        }
+
+        #[test]
         fn a_new_gui_size_moves_the_widgets_and_keeps_the_focus() {
             let mut app = game_app();
             open_sub_screen(&mut app, &[VIDEO_BUTTON]);
             click(&mut app, 100, 85);
             app.world_mut()
-                .resource_mut::<GuiScene>()
-                .map_unchanged(|scene| &mut scene.size)
+                .resource_mut::<GuiSize>()
                 .set_if_neq(GuiSize {
                     width: 854,
                     height: 480,
                     scale: 1,
                 });
             app.update();
-            let menu = app.world().resource::<Menu>();
+            let menu = shown_menu(app.world()).unwrap();
             let gui_scale = menu.widgets.get(video_settings_screen::GUI_SCALE).unwrap();
             assert_eq!(
                 (
@@ -823,28 +748,30 @@ mod tests {
             let open_mouse_settings: Step =
                 |app| click(app, FIRST_ROW_BUTTON.0, FIRST_ROW_BUTTON.1);
             let done: Step = |app| click(app, DONE_BUTTON.0, DONE_BUTTON.1);
-            let cases: [(&[(i32, i32)], _, _, _, Step); 2] = [
+            let cases: [(&[(i32, i32)], &[Stacked], _, Step); 2] = [
                 (
                     &[CONTROLS_BUTTON],
-                    ControlsParent::Options,
-                    Screen::Options,
+                    &[Stacked::Pause, Stacked::Options],
                     options_screen::CONTROLS,
                     tap_escape,
                 ),
                 (
                     &[ACCESSIBILITY_BUTTON, FIRST_ROW_BUTTON],
-                    ControlsParent::AccessibilitySettings(AccessibilityParent::Options),
-                    Screen::AccessibilitySettings(AccessibilityParent::Options),
+                    &[
+                        Stacked::Pause,
+                        Stacked::Options,
+                        Stacked::AccessibilitySettings,
+                    ],
                     accessibility_settings_screen::CONTROLS,
                     done,
                 ),
             ];
-            for (path, parent, opener, opener_button, close_controls) in cases {
+            for (path, opener, opener_button, close_controls) in cases {
                 let mut app = game_app();
                 open_sub_screen(&mut app, path);
                 let shown = |app: &App| {
-                    let menu = app.world().resource::<Menu>();
-                    (screen(app), menu.widgets.focused())
+                    let menu = shown_menu(app.world()).unwrap();
+                    (stacked(app), menu.widgets.focused())
                 };
                 let mut seen = vec![shown(&app)];
                 for step in [
@@ -857,16 +784,17 @@ mod tests {
                     step(&mut app);
                     seen.push(shown(&app));
                 }
-                let mouse_settings = Some(controls_screen::MOUSE_SETTINGS);
+                let mouse_settings = Some(crate::controls_screen::MOUSE_SETTINGS);
+                let with = |kinds: &[Stacked]| [opener, kinds].concat();
                 assert_eq!(
                     seen,
                     [
-                        (Screen::Controls(parent), None),
-                        (Screen::MouseSettings(parent), None),
-                        (Screen::Controls(parent), mouse_settings),
-                        (Screen::MouseSettings(parent), None),
-                        (Screen::Controls(parent), mouse_settings),
-                        (opener, Some(opener_button)),
+                        (with(&[Stacked::Controls]), None),
+                        (with(&[Stacked::Controls, Stacked::MouseSettings]), None),
+                        (with(&[Stacked::Controls]), mouse_settings),
+                        (with(&[Stacked::Controls, Stacked::MouseSettings]), None),
+                        (with(&[Stacked::Controls]), mouse_settings),
+                        (opener.to_vec(), Some(opener_button)),
                     ]
                 );
             }

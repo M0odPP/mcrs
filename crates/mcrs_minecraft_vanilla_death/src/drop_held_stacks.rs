@@ -8,12 +8,12 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::HiddenPlayer;
-use mcrs_minecraft_engine::PlayerBody;
-use mcrs_minecraft_engine::PlayerBodyItem;
-use mcrs_minecraft_engine::bus::InboundPlayerDespawn;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_player::HiddenPlayer;
+use mcrs_minecraft_engine_player::PlayerBody;
+use mcrs_minecraft_engine_player::PlayerBodyItem;
+use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::DimPlayerIndex;
@@ -107,7 +107,23 @@ fn drop_held(
     holder_slots: &Query<&Slots>,
     mut commands: Commands<'_, '_>,
 ) {
-    let launch = Launch {
+    let launch = menu_rest_launch(transform, body, uuid);
+    for holder in [holders.cursor, holders.craft_grid] {
+        let Ok(slots) = holder_slots.get(holder) else {
+            continue;
+        };
+        for stack in slots.occupied() {
+            commands.entity(stack).launch(launch);
+        }
+    }
+}
+
+pub(crate) fn menu_rest_launch(
+    transform: &Transform,
+    body: &PlayerBodyItem,
+    uuid: Option<&EntityUuid>,
+) -> Launch {
+    Launch {
         source: BirthSource::Entity(uuid.copied().unwrap_or_default()),
         form: Form::Hand {
             feet: transform.translation,
@@ -118,13 +134,5 @@ fn drop_held(
             },
         },
         values: ItemEntity::with_pickup_delay(Cause::MenuRest.pickup_delay()),
-    };
-    for holder in [holders.cursor, holders.craft_grid] {
-        let Ok(slots) = holder_slots.get(holder) else {
-            continue;
-        };
-        for stack in slots.occupied() {
-            commands.entity(stack).launch(launch);
-        }
     }
 }

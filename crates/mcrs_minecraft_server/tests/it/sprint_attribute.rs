@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine::network_id::player_network_id;
+use mcrs_minecraft_engine_player::player_network_id;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_protocol::VarInt;
@@ -14,6 +14,7 @@ fn atr_src_002_the_sprint_state_moves_movement_speed_and_its_end_restores_it() {
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin));
     let mut server = PlayServer::start(app, &[], 0);
     let (anchor, _) = server.join(Uuid::from_u128(1), "Sprinter");
+    server.load(anchor);
     let player = server.player(anchor);
     let entity_id = VarInt(player_network_id(server.session_of(anchor).unwrap()));
     let speed_after = |server: &mut PlayServer, action| {

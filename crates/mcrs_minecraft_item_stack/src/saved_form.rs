@@ -1,96 +1,97 @@
 use core::mem;
 use core::ops::RangeInclusive;
 
+use mcrs_minecraft_item_component::AttackAnimation;
+use mcrs_minecraft_item_component::AttackRange;
+use mcrs_minecraft_item_component::AttributeModifier;
+use mcrs_minecraft_item_component::AttributeModifiers;
+use mcrs_minecraft_item_component::BannerLayer;
+use mcrs_minecraft_item_component::BannerPatterns;
+use mcrs_minecraft_item_component::Bees;
+use mcrs_minecraft_item_component::BlockSet;
+use mcrs_minecraft_item_component::BlocksAttacks;
+use mcrs_minecraft_item_component::Builtin;
+use mcrs_minecraft_item_component::BuiltinKey;
+use mcrs_minecraft_item_component::BundleContents;
+use mcrs_minecraft_item_component::ChargedProjectiles;
+use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component::Consumable;
+use mcrs_minecraft_item_component::ConsumeEffect;
+use mcrs_minecraft_item_component::Container;
+use mcrs_minecraft_item_component::ContainerLoot;
+use mcrs_minecraft_item_component::CustomData;
+use mcrs_minecraft_item_component::CustomModelData;
+use mcrs_minecraft_item_component::CustomName;
+use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::DamageReduction;
+use mcrs_minecraft_item_component::DamageTypeId;
+use mcrs_minecraft_item_component::DamageTypeSet;
+use mcrs_minecraft_item_component::DyedColor;
+use mcrs_minecraft_item_component::EffectDetails;
+use mcrs_minecraft_item_component::EffectInstance;
+use mcrs_minecraft_item_component::Enchantable;
+use mcrs_minecraft_item_component::EnchantmentGlintOverride;
+use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_item_component::EntityData;
+use mcrs_minecraft_item_component::EntityTypeSet;
+use mcrs_minecraft_item_component::Equippable;
+use mcrs_minecraft_item_component::FireworkExplosion;
+use mcrs_minecraft_item_component::Fireworks;
+use mcrs_minecraft_item_component::Food;
+use mcrs_minecraft_item_component::Identifier;
+use mcrs_minecraft_item_component::InlineInstrument;
+use mcrs_minecraft_item_component::Instrument;
+use mcrs_minecraft_item_component::InstrumentId;
+use mcrs_minecraft_item_component::InteractAnimation;
+use mcrs_minecraft_item_component::ItemDamage;
+use mcrs_minecraft_item_component::ItemName;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::LodestoneTracker;
+use mcrs_minecraft_item_component::Lore;
+use mcrs_minecraft_item_component::MapDecorations;
+use mcrs_minecraft_item_component::MapId;
+use mcrs_minecraft_item_component::MaxDamage;
+use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MobEffectId;
+use mcrs_minecraft_item_component::MobEffectSet;
+use mcrs_minecraft_item_component::ModifierDisplay;
+use mcrs_minecraft_item_component::OminousBottleAmplifier;
+use mcrs_minecraft_item_component::PaintingVariant;
+use mcrs_minecraft_item_component::PaintingVariantId;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::PiercingWeapon;
+use mcrs_minecraft_item_component::PotionContents;
+use mcrs_minecraft_item_component::RegistryValue;
+use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_component::SlotGroup;
+use mcrs_minecraft_item_component::SoundEventRef;
+use mcrs_minecraft_item_component::StewEffect;
+use mcrs_minecraft_item_component::StoredEnchantments;
+use mcrs_minecraft_item_component::SuspiciousStewEffects;
+use mcrs_minecraft_item_component::SwingAnimation;
+use mcrs_minecraft_item_component::Tool;
+use mcrs_minecraft_item_component::ToolRule;
+use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_component::Trim;
+use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component::UseAnimation;
+use mcrs_minecraft_item_component::UseCooldown;
+use mcrs_minecraft_item_component::UseEffects;
+use mcrs_minecraft_item_component::UseRemainder;
+use mcrs_minecraft_item_component::Weapon;
+use mcrs_minecraft_item_component::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
-use crate::AttackAnimation;
-use crate::AttributeModifier;
-use crate::AttributeModifiers;
-use crate::BannerLayer;
-use crate::BannerPatterns;
-use crate::Bees;
-use crate::BlockSet;
-use crate::BlocksAttacks;
-use crate::Builtin;
-use crate::BuiltinKey;
-use crate::BundleContents;
-use crate::ChargedProjectiles;
-use crate::ComponentType;
-use crate::Consumable;
-use crate::ConsumeEffect;
-use crate::Container;
-use crate::ContainerLoot;
-use crate::CustomData;
-use crate::CustomModelData;
-use crate::CustomName;
-use crate::Damage;
-use crate::DamageReduction;
-use crate::DamageTypeId;
-use crate::DamageTypeSet;
-use crate::DyedColor;
-use crate::EffectInstance;
-use crate::Enchantable;
-use crate::EnchantmentGlintOverride;
-use crate::Enchantments;
-use crate::EntityData;
-use crate::EntityTypeSet;
-use crate::Equippable;
-use crate::FireworkExplosion;
-use crate::Fireworks;
-use crate::Food;
 use crate::HashError;
-use crate::InlineInstrument;
-use crate::Instrument;
-use crate::InstrumentId;
-use crate::InteractAnimation;
-use crate::ItemDamage;
-use crate::ItemName;
-use crate::ItemStack;
-use crate::LodestoneTracker;
-use crate::Lore;
-use crate::MapDecorations;
-use crate::MapId;
-use crate::MaxDamage;
-use crate::MaxStackSize;
-use crate::MobEffectId;
-use crate::MobEffectSet;
-use crate::ModifierDisplay;
 use crate::NameLookup;
 use crate::NameTable;
-use crate::OminousBottleAmplifier;
-use crate::PaintingVariant;
-use crate::PaintingVariantId;
-use crate::PatchEntry;
-use crate::PiercingWeapon;
-use crate::PotionContents;
-use crate::RegistryValue;
-use crate::RepairCost;
 use crate::SavedError;
-use crate::SlotGroup;
-use crate::SoundEventRef;
-use crate::StewEffect;
-use crate::StoredEnchantments;
-use crate::SuspiciousStewEffects;
-use crate::SwingAnimation;
-use crate::Tool;
-use crate::ToolRule;
-use crate::TooltipDisplay;
-use crate::Trim;
-use crate::Unbreakable;
-use crate::UseAnimation;
-use crate::UseCooldown;
-use crate::UseEffects;
-use crate::UseRemainder;
-use crate::Weapon;
 use crate::WireError;
 use crate::check_saved_form::NOT_NEGATIVE;
 use crate::check_saved_form::OMINOUS_AMPLIFIER;
 use crate::check_saved_form::POSITIVE;
 use crate::check_saved_form::STACK_SIZE;
-use crate::data_component_type_keys::DataComponentType;
-use crate::effect_details::EffectFields;
-use crate::lore::MAX_LINES;
 use crate::nbt_depth::DIRECT_TEMPLATE_LEVELS;
 use crate::nbt_depth::LIST_TEMPLATE_LEVELS;
 use crate::nbt_depth::SLOT_TEMPLATE_LEVELS;
@@ -232,6 +233,7 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::Consumable(consumable) => walk.consumable(sink, consumable),
         Builtin::Tool(tool) => walk.tool(sink, tool),
         Builtin::Equippable(equippable) => walk.equippable(sink, equippable),
+        Builtin::AttackRange(range) => Ok(walk.attack_range(sink, range)),
         Builtin::PiercingWeapon(weapon) => walk.piercing_weapon(sink, weapon),
         Builtin::AttackAnimation(AttackAnimation(swing))
         | Builtin::InteractAnimation(InteractAnimation(swing)) => walk.swing_animation(sink, swing),
@@ -335,6 +337,53 @@ const _: () = {
 };
 
 #[derive(Clone, Copy)]
+pub(crate) struct EffectFields<'hidden> {
+    pub(crate) amplifier: u8,
+    pub(crate) duration: i32,
+    pub(crate) ambient: bool,
+    pub(crate) show_particles: bool,
+    pub(crate) show_icon: bool,
+    pub(crate) hidden_effect: Option<&'hidden EffectDetails>,
+}
+
+const _: () = {
+    assert!(
+        mem::size_of::<EffectFields<'static>>() == 8 + mem::size_of::<usize>(),
+        "EffectFields borrows optional child without allocation"
+    );
+    assert!(
+        mem::align_of::<EffectFields<'static>>() == mem::align_of::<EffectDetails>(),
+        "EffectFields matches EffectDetails alignment"
+    );
+};
+
+impl<'hidden> EffectFields<'hidden> {
+    #[must_use]
+    pub(crate) fn from_instance(effect: &'hidden EffectInstance) -> Self {
+        Self {
+            amplifier: effect.amplifier,
+            duration: effect.duration,
+            ambient: effect.ambient,
+            show_particles: effect.show_particles,
+            show_icon: effect.show_icon,
+            hidden_effect: effect.hidden_effect.as_deref(),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn from_details(details: &'hidden EffectDetails) -> Self {
+        Self {
+            amplifier: details.amplifier,
+            duration: details.duration,
+            ambient: details.ambient,
+            show_particles: details.show_particles,
+            show_icon: details.show_icon,
+            hidden_effect: details.hidden_effect.as_deref(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 enum HiddenEffects {
     Include,
     Strip,
@@ -387,7 +436,7 @@ impl<L: NameLookup> Walk<'_, L> {
     }
 
     fn lore<S: SavedSink>(&self, sink: &mut S, lore: &Lore) -> Result<S::Node, Fault> {
-        if lore.lines.len() > MAX_LINES {
+        if lore.lines.len() > Lore::MAX_LINES {
             return Err(Fault::OutOfRange(self.component));
         }
         sink.list(lore.lines.iter(), |sink, line| self.text(sink, line))
@@ -603,8 +652,20 @@ impl<L: NameLookup> Walk<'_, L> {
         Ok(sink.fields([
             Field::new("slot", sink.leaf(Leaf::String(equippable.slot.name()))),
             Field::optional("equip_sound", equip_sound),
-            Field::optional("asset_id", equippable.asset_id().map(name)),
-            Field::optional("camera_overlay", equippable.camera_overlay().map(name)),
+            Field::optional(
+                "asset_id",
+                equippable
+                    .asset_id
+                    .as_ref()
+                    .map(Identifier::as_location)
+                    .map(name),
+            ),
+            Field::optional(
+                "camera_overlay",
+                (equippable.camera_overlay.as_ref())
+                    .map(Identifier::as_location)
+                    .map(name),
+            ),
             Field::optional("allowed_entities", allowed_entities),
             Field::optional("dispensable", flag(equippable.dispensable, true)),
             Field::optional("swappable", flag(equippable.swappable, true)),
@@ -857,7 +918,13 @@ impl<L: NameLookup> Walk<'_, L> {
         hidden: HiddenEffects,
     ) -> Result<S::Node, Fault> {
         let id = self.entry(sink, NameTable::MobEffect, effect.effect.0)?;
-        self.effect_fields(sink, effect.fields(), Some(id), depth, hidden)
+        self.effect_fields(
+            sink,
+            EffectFields::from_instance(effect),
+            Some(id),
+            depth,
+            hidden,
+        )
     }
 
     fn effect_fields<S: SavedSink>(
@@ -880,7 +947,13 @@ impl<L: NameLookup> Walk<'_, L> {
             HiddenEffects::Include => details
                 .hidden_effect
                 .map(|nested| {
-                    self.effect_fields(sink, nested.fields(), None, depth.saturating_add(1), hidden)
+                    self.effect_fields(
+                        sink,
+                        EffectFields::from_details(nested),
+                        None,
+                        depth.saturating_add(1),
+                        hidden,
+                    )
                 })
                 .transpose()?,
             HiddenEffects::Strip => None,
@@ -949,7 +1022,7 @@ impl<L: NameLookup> Walk<'_, L> {
     fn template<S: SavedSink>(
         &self,
         sink: &mut S,
-        stack: &ItemStack,
+        stack: &ItemTemplate,
         levels: u32,
     ) -> Result<S::Node, Fault> {
         let depth = self.depth.saturating_add(levels);
@@ -962,7 +1035,7 @@ impl<L: NameLookup> Walk<'_, L> {
         }
         let count = stack.count.get();
         saved_patch(
-            stack,
+            stack.patch(),
             self.names,
             sink,
             depth,
@@ -1070,6 +1143,30 @@ impl<L: NameLookup> Walk<'_, L> {
             Field::new("pattern", pattern),
             Field::new("color", sink.leaf(Leaf::String(layer.color.name()))),
         ]))
+    }
+
+    fn attack_range<S: SavedSink>(&self, sink: &S, range: &AttackRange) -> S::Node {
+        let default = AttackRange::DEFAULT;
+        let float = |value: f32, absent: f32| {
+            (value.to_bits() != absent.to_bits()).then(|| sink.leaf(Leaf::Float(value)))
+        };
+        sink.fields([
+            Field::optional("min_reach", float(range.min_reach, default.min_reach)),
+            Field::optional("max_reach", float(range.max_reach, default.max_reach)),
+            Field::optional(
+                "min_creative_reach",
+                float(range.min_creative_reach, default.min_creative_reach),
+            ),
+            Field::optional(
+                "max_creative_reach",
+                float(range.max_creative_reach, default.max_creative_reach),
+            ),
+            Field::optional(
+                "hitbox_margin",
+                float(range.hitbox_margin, default.hitbox_margin),
+            ),
+            Field::optional("mob_factor", float(range.mob_factor, default.mob_factor)),
+        ])
     }
 
     fn piercing_weapon<S: SavedSink>(
@@ -1258,14 +1355,13 @@ impl<L: NameLookup> Walk<'_, L> {
 }
 
 pub(crate) fn saved_patch<S: SavedSink, L: NameLookup>(
-    stack: &ItemStack,
+    patch: &[PatchEntry],
     names: &L,
     sink: &mut S,
     depth: u32,
     unsaved: Fault,
 ) -> Result<Option<S::Node>, Fault> {
-    let mut entries = stack
-        .patch()
+    let mut entries = patch
         .iter()
         .filter(|entry| is_saved(entry, S::WIRE_ONLY))
         .peekable();
