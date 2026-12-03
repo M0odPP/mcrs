@@ -8,16 +8,13 @@ use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::{CommandNodeKind, ParserProperties};
 use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine::bus::PacketPayload;
-use mcrs_minecraft_engine::column_version::ColumnVersion;
-use mcrs_minecraft_engine::coordinator::birth_clock::BirthClockPlugin;
-use mcrs_minecraft_engine::coordinator::clock::WorldClockHostPlugin;
-use mcrs_minecraft_engine::player_state::{Effect, PlayerFileState};
-use mcrs_minecraft_engine::teleport::TeleportState;
 use mcrs_minecraft_engine_entity_motion::MotionId;
+use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_physics::Mob;
+use mcrs_minecraft_engine_player::{Effect, PlayerFileState, TeleportState};
 use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_shared::{ColumnVersion, PacketPayload};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::world::storage::column::ColumnPos;
@@ -25,11 +22,11 @@ use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule::GameRule;
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{
-    AttackAnimation, Count, InteractAnimation, ItemStack, Kind, PiercingWeapon, SwingAnimation,
-    SwingKind,
+use mcrs_minecraft_item_component::{
+    AttackAnimation, Count, InteractAnimation, Kind, PiercingWeapon, SwingAnimation, SwingKind,
 };
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -81,7 +78,7 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins((
         VanillaEntityPhysicsPlugin,
-        VanillaBlocksPlugin,
+        VanillaBlocksPlugin::default(),
         VanillaItemEntityPlugin,
         VanillaItemPlugin,
         VanillaBlockPlacePlugin,
@@ -343,26 +340,35 @@ fn equip_test_items(server: &mut PlayServer, player: Entity) {
     let items = [
         (
             0,
-            ItemStack::new(stick, Count::new(1).unwrap()).set(AttackAnimation(SwingAnimation {
-                kind: SwingKind::None,
-                duration: 10,
-            })),
+            ItemStack::new(stick, Count::new(1).unwrap()).set(
+                AttackAnimation(SwingAnimation {
+                    kind: SwingKind::None,
+                    duration: 10,
+                }),
+                &test_item_table(),
+            ),
         ),
         (
             1,
             ItemStack::new(stick, Count::new(3).unwrap())
-                .set(PiercingWeapon::new())
-                .set(AttackAnimation(SwingAnimation {
-                    kind: SwingKind::Stab,
-                    duration: 12,
-                })),
+                .set(PiercingWeapon::new(), &test_item_table())
+                .set(
+                    AttackAnimation(SwingAnimation {
+                        kind: SwingKind::Stab,
+                        duration: 12,
+                    }),
+                    &test_item_table(),
+                ),
         ),
         (
             2,
-            ItemStack::new(stick, Count::new(1).unwrap()).set(AttackAnimation(SwingAnimation {
-                kind: SwingKind::Whack,
-                duration: 0,
-            })),
+            ItemStack::new(stick, Count::new(1).unwrap()).set(
+                AttackAnimation(SwingAnimation {
+                    kind: SwingKind::Whack,
+                    duration: 0,
+                }),
+                &test_item_table(),
+            ),
         ),
     ];
     let world = server.world();
@@ -574,11 +580,13 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
     let _ = server.ticks_all(3);
 
     let stone = Kind(Item::Stone.id().number());
-    let off_stack =
-        ItemStack::new(stone, Count::new(16).unwrap()).set(InteractAnimation(SwingAnimation {
+    let off_stack = ItemStack::new(stone, Count::new(16).unwrap()).set(
+        InteractAnimation(SwingAnimation {
             kind: SwingKind::Stab,
             duration: 8,
-        }));
+        }),
+        &test_item_table(),
+    );
     let world = server.world();
     world
         .commands()
@@ -715,15 +723,22 @@ fn cmd_swing_suggestions_defaults_and_cross_dim() {
     );
 
     let stick = Kind(Item::Stick.id().number());
+    let table = test_item_table();
     let custom = ItemStack::new(stick, Count::new(1).unwrap())
-        .set(AttackAnimation(SwingAnimation {
-            kind: SwingKind::Stab,
-            duration: 20,
-        }))
-        .set(InteractAnimation(SwingAnimation {
-            kind: SwingKind::None,
-            duration: 18,
-        }));
+        .set(
+            AttackAnimation(SwingAnimation {
+                kind: SwingKind::Stab,
+                duration: 20,
+            }),
+            &table,
+        )
+        .set(
+            InteractAnimation(SwingAnimation {
+                kind: SwingKind::None,
+                duration: 18,
+            }),
+            &table,
+        );
     let world = server.world();
     world
         .commands()
@@ -960,9 +975,13 @@ fn cmd_swing_cooldown_spectator_same_tick_and_errors() {
         &both,
         2,
     );
-    assert_chat_key(&packets[0], "commands.swing.success.single", "CMD-SWG-007");
+    assert_chat_key(
+        &packets[0],
+        "argument.entity.notfound.entity",
+        "PLD-DTH-007 / CMD-SWG-005: dead player skipped by selector",
+    );
     assert!(
         packets.iter().all(|p| extract_swings(p).is_empty()),
-        "CMD-SWG-006: past corpse removal emits zero swings"
+        "PLD-DTH-007 / CMD-SWG-005: dead target emits zero swings"
     );
 }

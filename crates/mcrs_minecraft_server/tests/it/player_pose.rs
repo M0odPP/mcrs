@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine::network_id::player_network_id;
+use mcrs_minecraft_engine_player::player_network_id;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -20,6 +20,7 @@ fn pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_fl
     let shifter = server.admit(dim, Uuid::from_u128(1), "Shifter");
     let watcher = server.admit(dim, Uuid::from_u128(2), "Watcher");
     server.ticks_all(3);
+    server.load(shifter);
     let shifter_id = player_network_id(server.session_of(shifter).unwrap());
     let watcher_session = server.session_of(watcher).unwrap();
 

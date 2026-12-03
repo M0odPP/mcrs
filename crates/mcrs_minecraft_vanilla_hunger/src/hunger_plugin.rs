@@ -1,9 +1,10 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
-use mcrs_minecraft_engine::{PlayerMoved, ServerDifficulty};
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
 use mcrs_minecraft_engine_physics::CrowdHitSet;
+use mcrs_minecraft_engine_player::PlayerMoved;
+use mcrs_minecraft_engine_shared::ServerDifficulty;
 use mcrs_minecraft_engine_world::block_drops::BlockBroken;
 use mcrs_minecraft_engine_world::tick::TickSet;
 

@@ -14,12 +14,14 @@ use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_command_world::WorldCommandsPlugin;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::coordinator::birth_clock::BirthClockPlugin;
-use mcrs_minecraft_engine::coordinator::clock::WorldClockHostPlugin;
-use mcrs_minecraft_engine::server_edit::{ServerEdit, ServerStateHostPlugin, Weather};
-use mcrs_minecraft_engine::{WorldStatePlugin, WorldStateSources, WorldStateWriter};
 use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_host::{
+    BirthClockPlugin, ServerStateHostPlugin, WorldClockHostPlugin, WorldStatePlugin,
+    WorldStateSources, WorldStateWriter,
+};
+use mcrs_minecraft_engine_shared::{
+    OutboundPlayerPacket, PacketPayload, PacketTarget, ServerEdit, Weather,
+};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
@@ -107,7 +109,7 @@ fn start_server_with(
         VanillaCommandsPlugin,
         WorldCommandsPlugin,
         VanillaWeatherPlugin,
-        VanillaBlocksPlugin,
+        VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
     ));

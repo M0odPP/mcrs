@@ -2,17 +2,20 @@ use std::path::Path;
 
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine::HiddenPlayer;
-use mcrs_minecraft_engine::bus::{InboundPlayerDespawn, PacketPayload};
-use mcrs_minecraft_engine::channel_types::ToDim;
-use mcrs_minecraft_engine::persisted_registry::{PersistedRegistry, PersistedSnapshot};
+use mcrs_minecraft_engine_host::{BirthClockPlugin, ToDim, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{
     HolderCommandsExt, ItemCommandsExt, Request, RequestId, SlotRef, StackCommandsExt,
 };
+use mcrs_minecraft_engine_player::HiddenPlayer;
+use mcrs_minecraft_engine_shared::{
+    InboundPlayerDespawn, PacketPayload, PersistedRegistry, PersistedSnapshot,
+};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item::component::equippable::EquipmentSlot as EqSlot;
+use mcrs_minecraft_item_component::{Count, Damage, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Damage, ItemStack, Kind};
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_protocol::packets::table::Decoded;
@@ -58,13 +61,13 @@ fn start_equipment_server() -> PlayServer {
     ));
     app.add_plugins((
         mcrs_minecraft_environment::WorldClockPlugin,
-        mcrs_minecraft_engine::coordinator::clock::WorldClockHostPlugin,
-        mcrs_minecraft_engine::coordinator::birth_clock::BirthClockPlugin,
+        WorldClockHostPlugin,
+        BirthClockPlugin,
         mcrs_minecraft_command_engine::CommandPlugin::<
             mcrs_minecraft_command_vanilla::VanillaCommands,
         >::new(),
         mcrs_minecraft_server::VanillaEntityPhysicsPlugin,
-        mcrs_minecraft_server::VanillaBlocksPlugin,
+        mcrs_minecraft_server::VanillaBlocksPlugin::default(),
         mcrs_minecraft_server::VanillaItemEntityPlugin,
         mcrs_minecraft_server::VanillaItemPlugin,
         mcrs_minecraft_server::VanillaBlockPlacePlugin,
@@ -166,10 +169,11 @@ fn put(
     damage: Option<i32>,
 ) {
     let mut stack = ItemStack::new(Kind(kind.id().number()), Count::new(count).unwrap());
-    if let Some(damage_value) = damage {
-        stack = stack.set(Damage::new(damage_value).unwrap());
-    }
     let world = server.world();
+    if let Some(damage_value) = damage {
+        let prototypes = world.resource::<ItemTable>().prototypes();
+        stack = stack.set(Damage::new(damage_value).unwrap(), prototypes);
+    }
     world.commands().spawn_stack(stack).put_at(player, slot);
     world.flush();
 }

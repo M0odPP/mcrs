@@ -1,12 +1,16 @@
 use mcrs_minecraft_client_widget::{
-    EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, GuiPoint, GuiRect, Widget,
+    EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, GuiPoint, Widget,
 };
 
-use crate::font::{Span, draw_str, draw_text};
-use crate::gui_sprite_id::GuiSpriteId;
 use crate::menu::Menu;
-use crate::menu_draw::{irect, point};
-use crate::scene::{GuiAtlasData, GuiQuad};
+use mcrs_minecraft_font::{Font, Span};
+use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_atlas::GuiSpriteId;
+use mcrs_minecraft_gui_primitives::draw_sprite;
+use mcrs_minecraft_gui_primitives::{draw_str, draw_text};
+use mcrs_minecraft_gui_primitives::{irect, point};
+use mcrs_minecraft_gui_scene::GuiQuad;
+use mcrs_minecraft_gui_scene::QuadSink;
 
 const UNDERSCORE: &str = "_";
 
@@ -15,8 +19,9 @@ pub(crate) fn draw_edit_box(
     widget: &Widget,
     edit: &EditBox,
     now_ms: u64,
-    atlas: &GuiAtlasData,
-    out: &mut Vec<GuiQuad>,
+    atlas: &GuiAtlasLayout,
+    font: &Font,
+    out: &mut impl QuadSink,
 ) {
     let hint = menu
         .hints
@@ -28,34 +33,31 @@ pub(crate) fn draw_edit_box(
     } else {
         EditBoxHighlight::Off
     };
-    draw_edit_box_in(widget.rect(), hint, highlight, edit, now_ms, atlas, out);
+    let frame = EditBoxFrame {
+        hint,
+        highlight,
+        ..EditBoxFrame::new(widget.rect(), now_ms)
+    };
+    draw_edit_box_in(frame, edit, atlas, font, out);
 }
 
 pub(crate) fn draw_edit_box_in(
-    rect: GuiRect,
-    hint: Option<&[Span]>,
-    highlight: EditBoxHighlight,
+    frame: EditBoxFrame<'_, &[Span]>,
     edit: &EditBox,
-    now_ms: u64,
-    atlas: &GuiAtlasData,
-    out: &mut Vec<GuiQuad>,
+    atlas: &GuiAtlasLayout,
+    font: &Font,
+    out: &mut impl QuadSink,
 ) {
-    edit.draw(
-        EditBoxFrame {
-            hint,
-            highlight,
-            ..EditBoxFrame::new(rect, now_ms)
-        },
-        &|text| atlas.font.str_width(text),
-        &[],
-        &mut |part| draw_edit_box_part(atlas, part, out),
-    );
+    edit.draw(frame, &|text| font.str_width(text), &[], &mut |part| {
+        draw_edit_box_part(atlas, font, part, out)
+    });
 }
 
 pub(crate) fn draw_edit_box_part(
-    atlas: &GuiAtlasData,
+    atlas: &GuiAtlasLayout,
+    font: &Font,
     part: EditBoxPart<'_, &[Span]>,
-    out: &mut Vec<GuiQuad>,
+    out: &mut impl QuadSink,
 ) {
     match part {
         EditBoxPart::Frame { rect, highlighted } => {
@@ -64,15 +66,15 @@ pub(crate) fn draw_edit_box_part(
             } else {
                 GuiSpriteId::TextField
             };
-            atlas.sprite(id).draw(irect(rect), out);
+            draw_sprite(&atlas.sprite(id), irect(rect), out);
         }
         EditBoxPart::Text {
             at, text, color, ..
         }
         | EditBoxPart::Suggestion { at, text, color } => {
-            draw_run(atlas, at, text, color, out);
+            draw_run(font, at, text, color, out);
         }
-        EditBoxPart::Hint { at, hint } => draw_text(&atlas.font, point(at), hint, out),
+        EditBoxPart::Hint { at, hint } => draw_text(font, point(at), hint, out),
         EditBoxPart::Selection { rect, invert } => out.push(GuiQuad::Highlight {
             rect: irect(rect),
             invert,
@@ -81,11 +83,11 @@ pub(crate) fn draw_edit_box_part(
             rect: irect(rect),
             color,
         }),
-        EditBoxPart::CaretUnderscore { at, color } => draw_run(atlas, at, UNDERSCORE, color, out),
+        EditBoxPart::CaretUnderscore { at, color } => draw_run(font, at, UNDERSCORE, color, out),
         _ => {}
     }
 }
 
-fn draw_run(atlas: &GuiAtlasData, at: GuiPoint, text: &str, color: u32, out: &mut Vec<GuiQuad>) {
-    draw_str(&atlas.font, point(at).as_vec2(), text, color, false, out);
+fn draw_run(font: &Font, at: GuiPoint, text: &str, color: u32, out: &mut impl QuadSink) {
+    draw_str(font, point(at).as_vec2(), text, color, false, out);
 }

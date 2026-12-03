@@ -5,15 +5,14 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::{HitRecord, Vitals};
-use mcrs_minecraft_engine::HiddenPlayer;
-use mcrs_minecraft_engine::bus::{self, OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine::coordinator::clock::GameTime;
-use mcrs_minecraft_engine::coordinator::running_dimensions::{RunningDimension, RunningDimensions};
-use mcrs_minecraft_engine::dimension_change::Arrival;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::teleport::TeleportState;
-use mcrs_minecraft_engine::{KeptPlayerData, PlayerLivedTicks, max_health, respawn_packet};
 use mcrs_minecraft_engine_damage::RespawnRequest;
+use mcrs_minecraft_engine_player::{
+    Arrival, HiddenPlayer, KeptPlayerData, PlayerFileState, PlayerLivedTicks, PlayerSprinting,
+    ShiftKey, TeleportState, UnloadedClient, max_health, respawn_packet,
+};
+use mcrs_minecraft_engine_shared::{
+    GameTime, OutboundPlayerPacket, PacketPayload, RunningDimension, RunningDimensions,
+};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
@@ -39,6 +38,9 @@ type RespawnedPlayer<'a> = (
     &'a PlayerGameMode,
     &'a Owner,
     Option<&'a AttributeInstances>,
+    Option<&'a mut UnloadedClient>,
+    Option<&'a mut PlayerSprinting>,
+    Option<&'a mut ShiftKey>,
     Has<HiddenPlayer>,
 );
 
@@ -70,12 +72,15 @@ pub(crate) fn respawn_players(
             game_mode,
             &Owner(session),
             attributes,
+            unloaded,
+            sprinting,
+            shift,
             hidden,
         )) = players.get_mut(request.player)
         else {
             continue;
         };
-        if vitals.is_alive() {
+        if vitals.has_health() {
             continue;
         }
         let Some(dimension) = running.as_deref().and_then(|running| {
@@ -95,6 +100,22 @@ pub(crate) fn respawn_players(
         reset_file_state(&mut file_state);
         if let Some(mut lived) = lived_ticks {
             lived.set_if_neq(PlayerLivedTicks(0));
+        }
+        if let Some(mut sprinting) = sprinting {
+            sprinting.set_if_neq(PlayerSprinting(false));
+        }
+        if let Some(mut shift) = shift {
+            shift.set_if_neq(ShiftKey(false));
+        }
+        match unloaded {
+            Some(mut unloaded) => {
+                unloaded.set_if_neq(UnloadedClient::default());
+            }
+            None => {
+                commands
+                    .entity(request.player)
+                    .insert(UnloadedClient::default());
+            }
         }
         if own.as_deref().map(|own| own.0) != Some(request.dimension) {
             changes.write(ChangeDimensionRequest {
@@ -132,7 +153,7 @@ fn enter_packets(
     teleport_id: i32,
 ) -> [OutboundPlayerPacket; 3] {
     [
-        bus::to(
+        mcrs_minecraft_engine_shared::to(
             session,
             respawn_packet(
                 dimension.dimension_type,
@@ -141,11 +162,11 @@ fn enter_packets(
                 KeptPlayerData::Nothing,
             ),
         ),
-        bus::to(
+        mcrs_minecraft_engine_shared::to(
             session,
             PacketPayload::PlayerPosition(arrival.position_packet(teleport_id)),
         ),
-        bus::to(
+        mcrs_minecraft_engine_shared::to(
             session,
             PacketPayload::GameEvent(ClientboundGameEvent {
                 game_event: GameEventKind::LevelChunksLoadStart,

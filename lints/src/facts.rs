@@ -14,6 +14,16 @@ pub struct Facts {
     pub writes: Vec<SystemWrites>,
     pub always_changed: Vec<AlwaysChanged>,
     pub event_conditions: Vec<String>,
+    #[serde(default)]
+    pub reaches: Vec<FunctionReach>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FunctionReach {
+    pub function: String,
+    pub allocs: Vec<String>,
+    pub blocking: Vec<String>,
+    pub calls: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,17 +61,6 @@ impl Facts {
     }
 
     pub fn store(&self, path: &Path) -> io::Result<()> {
-        if self.helpers.is_empty()
-            && self.sets.is_empty()
-            && self.writes.is_empty()
-            && self.always_changed.is_empty()
-            && self.event_conditions.is_empty()
-        {
-            return match fs::remove_file(path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            };
-        }
         let tmp = path.with_extension("tmp");
         fs::write(&tmp, serde_json::to_vec(self).map_err(io::Error::other)?)?;
         fs::rename(tmp, path)

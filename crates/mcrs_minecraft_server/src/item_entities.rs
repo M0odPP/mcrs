@@ -1,9 +1,11 @@
 use bevy_app::{App, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With, World};
-use mcrs_minecraft_engine::game_profile::GameProfile;
-use mcrs_minecraft_engine::network_id::player_network_id;
-use mcrs_minecraft_engine::{PlayerBody, PoseSystems};
+use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_entity_motion::MotionPass;
 use mcrs_minecraft_engine_item::{ItemPlugin, ItemSet};
+use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player::{PlayerBody, PoseSystems};
+use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::Owner;
@@ -52,34 +54,32 @@ fn build_dimension_items(host: &World, _: &DimensionBuild<'_>, sub_app: &mut Sub
             track_collectors
                 .in_set(TickSet::Simulate)
                 .after(PoseSystems::Select)
+                .after(MotionPass)
                 .before(ItemEntitySet),
         );
 }
 
-#[expect(
-    clippy::type_complexity,
-    reason = "one query reads each part of the player that a collector needs"
-)]
+type CollectorParts<'a> = (
+    Entity,
+    &'a Owner,
+    &'a Transform,
+    PlayerBody,
+    Option<&'a PlayerGameMode>,
+    Option<&'a GameProfile>,
+    Option<&'a Vitals>,
+    Option<&'a mut ItemCollector>,
+);
+
 fn track_collectors(
     mut commands: Commands,
-    mut players: Populated<
-        (
-            Entity,
-            &Owner,
-            &Transform,
-            PlayerBody,
-            Option<&PlayerGameMode>,
-            Option<&GameProfile>,
-            Option<&mut ItemCollector>,
-        ),
-        With<Player>,
-    >,
+    mut players: Populated<CollectorParts<'static>, With<Player>>,
 ) {
-    for (player, owner, transform, body, game_mode, profile, collector) in &mut players {
+    for (player, owner, transform, body, game_mode, profile, vitals, collector) in &mut players {
+        let alive = vitals.is_none_or(Vitals::has_health);
         let mode = match game_mode.map_or(GameMode::Survival, |mode| mode.0) {
-            GameMode::Survival | GameMode::Adventure => Collect::Survival,
-            GameMode::Creative => Collect::Creative,
-            GameMode::Spectator => {
+            GameMode::Survival | GameMode::Adventure if alive => Collect::Survival,
+            GameMode::Creative if alive => Collect::Creative,
+            _ => {
                 if collector.is_some() {
                     commands.entity(player).remove::<ItemCollector>();
                 }

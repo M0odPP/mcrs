@@ -2,10 +2,11 @@ use core::num::NonZeroU8;
 
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::enchantment::Enchantment;
-use mcrs_minecraft_item_stack::{
+use mcrs_minecraft_item_component::{
     AdditionalTradeCost, Damage, EnchantmentId, EnchantmentLevel, Enchantments, InstrumentId, Kind,
     MaxDamage, MobEffectId, PotionId, StoredEnchantments, Unbreakable,
 };
+use mcrs_minecraft_item_stack::{StackView, StackWithTable};
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParam, ContextParams, FloatProvider, IntProvider, LootWorld, Tool, between,
     binomial, bounded, equipment_level,
@@ -385,13 +386,13 @@ fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     let Some(read) = stack.read() else {
         return;
     };
-    if items.effective::<Unbreakable>(read).is_some() {
+    let view = StackWithTable::new(read, items);
+    if view.get::<Unbreakable>().is_some() {
         return;
     }
-    let (Some(&MaxDamage(max @ 0..)), Some(&Damage(current))) = (
-        items.effective::<MaxDamage>(read),
-        items.effective::<Damage>(read),
-    ) else {
+    let (Some(&MaxDamage(max @ 0..)), Some(&Damage(current))) =
+        (view.get::<MaxDamage>(), view.get::<Damage>())
+    else {
         return;
     };
     let value = damage.read(evaluation.inputs(), random, scratch);
@@ -413,14 +414,20 @@ fn update_enchants<E, W>(
     evaluation: &Evaluation<'_, '_, E, W>,
     edit: impl FnOnce(&Enchantments) -> Enchantments,
 ) {
-    let Some(read) = stack.read() else { return };
+    let Some(read) = stack.read() else {
+        return;
+    };
     let items = &evaluation.rules.items;
-    if Some(read.kind) == evaluation.rules.enchanted_book {
-        if let Some(stored) = items.effective::<StoredEnchantments>(read) {
-            stack.set(StoredEnchantments(edit(&stored.0)), items);
+    let view = StackWithTable::new(read, items);
+    if Some(read.kind()) == evaluation.rules.enchanted_book {
+        if let Some(next) = view
+            .get::<StoredEnchantments>()
+            .map(|stored| StoredEnchantments(edit(&stored.0)))
+        {
+            stack.set(next, items);
         }
-    } else if let Some(active) = items.effective::<Enchantments>(read) {
-        stack.set(edit(active), items);
+    } else if let Some(next) = view.get::<Enchantments>().map(edit) {
+        stack.set(next, items);
     }
 }
 
@@ -557,7 +564,7 @@ mod tests {
     use crate::item_rules::ItemRules;
     use mcrs_minecraft_engine_registries::{test_corpus, test_item_table};
     use mcrs_minecraft_game_registries::registry_load::test_registries;
-    use mcrs_minecraft_item_stack::Builtin;
+    use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
     use mcrs_minecraft_loot_condition::{LootContext, NamedEntries};

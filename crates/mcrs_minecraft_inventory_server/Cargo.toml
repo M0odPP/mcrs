@@ -12,14 +12,18 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_nbt.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_container_click.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_inventory_click.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
@@ -28,7 +32,7 @@ mcrs_minecraft_inventory_client_view.workspace = true
 mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_inventory_transaction.workspace = true
-mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true

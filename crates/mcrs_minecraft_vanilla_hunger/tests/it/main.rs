@@ -4,32 +4,31 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::{LogLevel, ScheduleBuildSettings, Schedules};
 use bevy_math::DVec3;
 use mcrs_minecraft_damage::{DamageSource, Hit, HitRecord, Vitals};
-use mcrs_minecraft_engine::PlayerMoved;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
-use mcrs_minecraft_engine::player_sprinting::PlayerSprinting;
-use mcrs_minecraft_engine::player_state::{Effect, PlayerFileState};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageRequest, DamageTypeIds, PendingHits};
+use mcrs_minecraft_engine_player::{
+    Effect, PlayerFileState, PlayerMoved, PlayerSignal, PlayerSprinting,
+};
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, ServerDifficulty};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::block_drops::BlockBroken;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::world::dimension::{
-    DimensionPlugin, DimensionTypeConfig, InDimension,
-};
-use mcrs_minecraft_engine_world::world::lifecycle::stage::SectionStage;
+use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_world::world::dimension_plugin::DimensionPlugin;
 use mcrs_minecraft_engine_world::world::storage::column::{
     ColumnIndex, ColumnPos, ColumnSections, ColumnSlot,
 };
+use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
 use mcrs_minecraft_entity::damage_type_keys;
 use mcrs_minecraft_entity::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_save::Difficulty;
 use mcrs_minecraft_vanilla_hunger::VanillaHungerPlugin;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -229,4 +228,98 @@ fn spectator_unloaded_chunk_skips_and_hunger_effect_ticks() {
     state.active_effects.push(effect);
     tick(&mut app);
     assert_close(exh(&app, hungry), 0.4, "hunger amp 79 exh per tick");
+}
+
+#[test]
+fn dead_player_skips_hunger_tick_and_peaceful_restore() {
+    let mut app = test_app();
+    tick(&mut app);
+
+    let peaceful_dead = spawn_player(&mut app, 5, GameMode::Survival);
+    app.world_mut()
+        .insert_resource(ServerDifficulty(Difficulty::Peaceful));
+    {
+        let mut vitals = app.world_mut().get_mut::<Vitals>(peaceful_dead).unwrap();
+        vitals.health = 0.0;
+        vitals.death_time = Some(0);
+    }
+    {
+        let mut state = app
+            .world_mut()
+            .get_mut::<PlayerFileState>(peaceful_dead)
+            .unwrap();
+        state.food_level = 10;
+        state.food_saturation_level = 1.0;
+        state.food_exhaustion_level = 6.0;
+        state.food_tick_timer = 79;
+        state.active_effects.push(Effect {
+            id: "minecraft:hunger".to_owned(),
+            amplifier: 79,
+            duration: 5,
+            ambient: false,
+            show_particles: false,
+            show_icon: None,
+            hidden_effect: None,
+        });
+    }
+    tick(&mut app);
+    let peaceful_vitals = app.world().get::<Vitals>(peaceful_dead).unwrap();
+    let peaceful_state = app.world().get::<PlayerFileState>(peaceful_dead).unwrap();
+    assert_eq!(
+        peaceful_vitals.health, 0.0,
+        "dead player health stays zero in peaceful"
+    );
+    assert_eq!(
+        peaceful_state.food_level, 10,
+        "dead player food level skips peaceful restore"
+    );
+    assert_eq!(
+        peaceful_state.food_saturation_level, 1.0,
+        "dead player saturation skips peaceful drain"
+    );
+    assert_eq!(
+        peaceful_state.food_exhaustion_level, 6.0,
+        "dead player exhaustion skips hunger effect and drain"
+    );
+    assert_eq!(
+        peaceful_state.food_tick_timer, 79,
+        "dead player hunger timer stays unchanged"
+    );
+
+    let hard_dead = spawn_player(&mut app, 6, GameMode::Survival);
+    app.world_mut()
+        .insert_resource(ServerDifficulty(Difficulty::Hard));
+    {
+        let mut vitals = app.world_mut().get_mut::<Vitals>(hard_dead).unwrap();
+        vitals.health = 0.0;
+        vitals.death_time = Some(0);
+    }
+    {
+        let mut state = app
+            .world_mut()
+            .get_mut::<PlayerFileState>(hard_dead)
+            .unwrap();
+        state.food_level = 0;
+        state.food_saturation_level = 0.0;
+        state.food_exhaustion_level = 5.0;
+        state.food_tick_timer = 79;
+    }
+    tick(&mut app);
+    let hard_state = app.world().get::<PlayerFileState>(hard_dead).unwrap();
+    assert_eq!(
+        hard_state.food_level, 0,
+        "dead player food level stays zero in hard"
+    );
+    assert_eq!(
+        hard_state.food_exhaustion_level, 5.0,
+        "dead player exhaustion stays unchanged in hard"
+    );
+    assert_eq!(
+        hard_state.food_tick_timer, 79,
+        "dead player hunger timer stays unchanged in hard"
+    );
+    assert!(
+        app.world().resource::<PendingHits>().is_empty(),
+        "dead player queues no starvation hit in hard"
+    );
 }

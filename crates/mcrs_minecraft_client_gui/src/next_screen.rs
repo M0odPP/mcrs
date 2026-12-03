@@ -1,0 +1,51 @@
+use mcrs_minecraft_client_widget::{WidgetEvent, WidgetId};
+use mcrs_minecraft_client_world::screen::{CreateWorldParent, Screen};
+
+use crate::create_world_screen;
+use crate::delete_world_screen;
+use crate::menu_event_kind::MenuEventKind;
+use crate::select_world_screen;
+use crate::world_list_error_screen;
+
+fn parent(screen: Screen) -> Screen {
+    match screen {
+        Screen::DeleteWorldConfirmation | Screen::CreateWorld(CreateWorldParent::SelectWorld) => {
+            Screen::SelectWorld
+        }
+        Screen::None
+        | Screen::SelectWorld
+        | Screen::CreateWorld(CreateWorldParent::Title)
+        | Screen::Message(_)
+        | Screen::WorldListError => Screen::None,
+    }
+}
+
+fn target(shown: Screen, widget: WidgetId) -> Option<Screen> {
+    match (shown, widget) {
+        (Screen::WorldListError, world_list_error_screen::CANCEL)
+        | (Screen::SelectWorld, select_world_screen::BACK) => Some(Screen::None),
+        (Screen::SelectWorld, select_world_screen::DELETE) => Some(Screen::DeleteWorldConfirmation),
+        (Screen::SelectWorld, select_world_screen::CREATE) => {
+            Some(Screen::CreateWorld(CreateWorldParent::SelectWorld))
+        }
+        (
+            Screen::DeleteWorldConfirmation,
+            delete_world_screen::DELETE | delete_world_screen::CANCEL,
+        ) => Some(Screen::SelectWorld),
+        (Screen::CreateWorld(_), create_world_screen::CANCEL) => Some(parent(shown)),
+        _ => None,
+    }
+}
+
+pub(crate) fn next_screen(shown: Screen, event: MenuEventKind) -> Option<Screen> {
+    match event {
+        MenuEventKind::CloseRequested
+            if matches!(shown, Screen::Message(_) | Screen::WorldListError) =>
+        {
+            None
+        }
+        MenuEventKind::CloseRequested => Some(parent(shown)),
+        MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) => target(shown, widget),
+        MenuEventKind::Widget(_) | MenuEventKind::Confirmed => None,
+    }
+}

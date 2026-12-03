@@ -7,12 +7,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine::bus::{InboundPlayerDespawn, PacketPayload};
-use mcrs_minecraft_engine::channel_types::ToDim;
-use mcrs_minecraft_engine::coordinator::default_game_mode::DefaultGameMode;
-use mcrs_minecraft_engine::network_id::player_network_id;
-use mcrs_minecraft_engine::persisted_registry::{PersistedRegistry, PersistedSnapshot};
-use mcrs_minecraft_engine::player_sprinting::PlayerSprinting;
+use mcrs_minecraft_engine_host::ToDim;
+use mcrs_minecraft_engine_player::PlayerSprinting;
+use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_shared::{
+    DefaultGameMode, InboundPlayerDespawn, PacketPayload, PersistedRegistry, PersistedSnapshot,
+};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
 use mcrs_minecraft_engine_world::session::PlayerSession;
@@ -97,6 +97,7 @@ fn atr_net_003_the_own_player_gets_each_change_of_its_sprint_modifier() {
     app.add_plugins((VanillaEntityAttributesPlugin, VanillaSprintAttributePlugin));
     let mut server = PlayServer::start(app, &[], 0);
     let (anchor, _) = server.join(Uuid::from_u128(1), "Sprinter");
+    server.load(anchor);
     let entity_id = player_network_id(server.session_of(anchor).unwrap());
     let sprint = |server: &mut PlayServer, action| {
         own_updates(&server.send(
@@ -206,6 +207,7 @@ fn atr_net_003_a_tracking_player_gets_the_sprint_modifier_of_the_player_it_track
     let sprinter = server.admit(server.dim, Uuid::from_u128(1), "Sprinter");
     let watcher = server.admit(server.dim, Uuid::from_u128(2), "Watcher");
     server.ticks_all(3);
+    server.load(sprinter);
     let sprinter_session = server.session_of(sprinter).unwrap();
     let watcher_session = server.session_of(watcher).unwrap();
     let entity_id = player_network_id(sprinter_session);

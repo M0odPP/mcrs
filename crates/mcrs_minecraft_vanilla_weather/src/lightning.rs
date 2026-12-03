@@ -8,10 +8,11 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
 use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine::bus::{self, OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::{ForeignPlayers, PlayerBody};
 use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
 use mcrs_minecraft_engine_entity_motion::{MotionKind, MotionState};
+use mcrs_minecraft_engine_host::ForeignPlayers;
+use mcrs_minecraft_engine_player::PlayerBody;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
@@ -395,7 +396,7 @@ fn emit_strike_packets(
         && let Ok(wire_id) = i32::try_from(id.0)
     {
         let uuid = Uuid::from_u128((u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64()));
-        out.packets.write(bus::to_target(
+        out.packets.write(mcrs_minecraft_engine_shared::to_target(
             PacketTarget::PlayerSet(recipients.clone()),
             PacketPayload::AddEntity(ClientboundAddEntity {
                 id: VarInt(wire_id),

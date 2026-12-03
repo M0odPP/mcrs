@@ -2,21 +2,12 @@ use bevy::prelude::*;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::cave::CaveCull;
-use crate::stream::Streaming;
+use crate::streaming::Streaming;
 use mcrs_minecraft_client_gui::debug_displayer::DebugScreenDisplayer;
 use mcrs_minecraft_render::{DebugViews, SelectedView};
 
 pub const GROUP: ResourceLocation<'static> = rl!("minecraft:terrain");
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only while the debug screen collects, and the displayer takes each line as an owned string"
-    )
-)]
-#[cfg_attr(all(mcrs_lint, target_os = "macos"), mcrs::alloc_sites(9))]
-#[cfg_attr(all(mcrs_lint, not(target_os = "macos")), mcrs::alloc_sites(8))]
 pub fn display(
     mut displayer: ResMut<DebugScreenDisplayer>,
     cave: Res<CaveCull>,
@@ -41,7 +32,7 @@ pub fn display(
             status.faces * 100.0,
             status.groups * 100.0
         ),
-        match (cave.enabled, cave.took_ms()) {
+        match (cave.is_enabled(), cave.took_ms()) {
             (false, _) => "Sight lines: off".to_owned(),
             (true, None) => format!("Sight lines: {} sections", cave.reached()),
             (true, Some(ms)) => format!("Sight lines: {} sections in {ms:.3} ms", cave.reached()),

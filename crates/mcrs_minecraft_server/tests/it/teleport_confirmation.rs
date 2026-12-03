@@ -6,8 +6,8 @@ use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine::bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine::coordinator::clock::WorldClockHostPlugin;
+use mcrs_minecraft_engine_host::WorldClockHostPlugin;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_protocol::VarInt;
@@ -46,6 +46,7 @@ impl Client {
         sub_app.init_resource::<Captured>();
         sub_app.add_systems(Last, capture);
         let (anchor, _) = server.join(Uuid::from_u128(1), "Client");
+        server.load(anchor);
         let mut client = Self {
             server,
             anchor,

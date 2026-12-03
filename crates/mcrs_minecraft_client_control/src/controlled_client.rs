@@ -1,20 +1,27 @@
+use bevy_ecs::archetype::Archetypes;
+use bevy_ecs::component::Components;
+use bevy_ecs::entity::Entities;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
+use bevy_window::CursorGrabMode;
+use bevy_window::CursorOptions;
+use bevy_window::PrimaryWindow;
+use bevy_window::Window;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chat::MAX_INPUT;
 use mcrs_minecraft_chat_client::Outgoing;
 use mcrs_minecraft_chat_client::Signing;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
-use mcrs_minecraft_client_world::block_breaking;
-use mcrs_minecraft_client_world::block_breaking::Targets;
 use mcrs_minecraft_client_world::block_target;
 use mcrs_minecraft_client_world::block_target::Reach;
 use mcrs_minecraft_client_world::chat::SendChat;
-use mcrs_minecraft_client_world::columns::ColumnStore;
+use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::food_level::FoodLevel;
+use mcrs_minecraft_client_world::frame_target;
+use mcrs_minecraft_client_world::frame_target::Targets;
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_client_world::local_motion;
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
@@ -31,11 +38,13 @@ use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_entity_visual::Motion;
 use mcrs_minecraft_entity_visual::dimensions;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
 
+use crate::gui_scale::GuiScale;
 use crate::meshed::Meshed;
 use crate::reply;
 
@@ -66,6 +75,12 @@ pub(crate) struct ControlledClient<'w, 's> {
     meshed: Option<Res<'w, Meshed>>,
     scripted: Option<ResMut<'w, ScriptedInput>>,
     chat: Option<ResMut<'w, Messages<SendChat>>>,
+    window: Query<'w, 's, (&'static Window, Option<&'static CursorOptions>), With<PrimaryWindow>>,
+    screens: Option<Res<'w, ScreenStack>>,
+    gui_scale: Option<Res<'w, GuiScale>>,
+    spawned: &'w Entities,
+    archetypes: &'w Archetypes,
+    components: &'w Components,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +92,7 @@ pub(crate) enum Missing {
     Chat,
     EmptyMessage,
     LongMessage,
+    Window,
 }
 
 impl Missing {
@@ -89,6 +105,7 @@ impl Missing {
             Self::Chat => "this client has no chat",
             Self::EmptyMessage => "the message is empty",
             Self::LongMessage => "the message is longer than 256 characters",
+            Self::Window => "this client has no window to take keys and pointer input",
         }
     }
 }
@@ -165,7 +182,7 @@ impl ControlledClient<'_, '_> {
             self.blocks.as_deref(),
             self.columns.as_deref(),
         ) {
-            (Some(reach), Some(blocks), Some(columns)) => block_breaking::pick(
+            (Some(reach), Some(blocks), Some(columns)) => frame_target::pick(
                 player.transform,
                 player.motion,
                 reach,
@@ -263,6 +280,55 @@ impl ControlledClient<'_, '_> {
         let mut selected = player.slot.ok_or(Missing::Slot)?;
         selected.set_if_neq(Selected(slot));
         Ok(())
+    }
+
+    pub(crate) fn has_window(&self) -> bool {
+        !self.window.is_empty()
+    }
+
+    pub(crate) fn screen(&self) -> Result<reply::ScreenState, Missing> {
+        let (window, cursor) = self.window.single().map_err(|_| Missing::Window)?;
+        let cursor = match cursor.map(|cursor| cursor.grab_mode) {
+            None | Some(CursorGrabMode::None) => reply::CursorGrab::Free,
+            Some(CursorGrabMode::Confined) => reply::CursorGrab::Confined,
+            Some(CursorGrabMode::Locked) => reply::CursorGrab::Locked,
+        };
+        let mut stack: Vec<Entity> = self
+            .screens
+            .as_deref()
+            .map(|screens| screens.iter().collect())
+            .unwrap_or_default();
+        stack.reverse();
+        Ok(reply::ScreenState {
+            screens: stack
+                .into_iter()
+                .map(|entity| reply::OpenScreen {
+                    entity: entity.to_bits(),
+                    components: self.component_names(entity),
+                })
+                .collect(),
+            cursor,
+            width: window.physical_width(),
+            height: window.physical_height(),
+            gui_scale: self.gui_scale.as_deref().map(|scale| scale.0),
+        })
+    }
+
+    fn component_names(&self, entity: Entity) -> Vec<String> {
+        let Some(archetype) = self
+            .spawned
+            .get_spawned(entity)
+            .ok()
+            .and_then(|location| self.archetypes.get(location.archetype_id))
+        else {
+            return Vec::new();
+        };
+        archetype
+            .components()
+            .iter()
+            .filter_map(|&id| self.components.get_name(id))
+            .map(|name| name.shortname().to_string())
+            .collect()
     }
 
     pub(crate) fn hold(&mut self, keys: MovementInput) {

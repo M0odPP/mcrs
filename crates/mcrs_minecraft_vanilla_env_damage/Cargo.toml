@@ -20,10 +20,13 @@ mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine.workspace = true
+mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }

@@ -1,12 +1,13 @@
 use bevy::prelude::Resource;
 use mcrs_minecraft_creative_content::CreativeContent;
 use mcrs_minecraft_creative_content::OperatorCondition;
+use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_engine_registries::RegistryNames;
-use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -15,10 +16,11 @@ use mcrs_minecraft_menu_geometry::CreativeTabIndex;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 
 use crate::creative_search_index::CreativeSearchIndex;
-use crate::language::ClientLanguage;
+use mcrs_minecraft_font::ClientLanguage;
 
 #[derive(Clone, Copy, Debug)]
 pub struct CreativeInputs<'a> {
@@ -109,7 +111,7 @@ impl CreativeTabContent {
                     .lists
                     .tab_search_list(tab.tab().id)
                     .iter()
-                    .any(|held| held.mergeable(stack))
+                    .any(|held| held.same_components(stack))
         })
     }
 
@@ -119,8 +121,16 @@ impl CreativeTabContent {
     }
 
     #[must_use]
-    pub fn search_index(&self) -> &CreativeSearchIndex {
-        &self.search
+    pub fn search_matches(&self, stack: usize, query: &SearchQuery) -> bool {
+        self.search.matches(stack, query)
+    }
+
+    pub fn search_tags<'a>(
+        &'a self,
+        stack: usize,
+        query: &'a SearchQuery,
+    ) -> impl Iterator<Item = &'a ResourceLocationBuf> + 'a {
+        self.search.matching_tags(stack, query)
     }
 
     #[must_use]

@@ -4,7 +4,7 @@ use crate::execute_view::saved_data;
 use crate::item_view::ItemView;
 use crate::mob_view::MobView;
 use crate::scale_text::scale_text;
-use crate::select::{SelectionBuffers, select};
+use crate::select::{DeadPlayers, SelectionBuffers, select};
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command::{ArgumentHandle, BuildError, DoubleArgument, NodeId};
@@ -15,8 +15,8 @@ use mcrs_minecraft_command_argument_vanilla::{NbtPathArgument, NbtPathValue, Van
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };
-use mcrs_minecraft_engine::persisted_registry::CaptureCause;
-use mcrs_minecraft_engine::save_player;
+use mcrs_minecraft_engine_player::save_player;
+use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
@@ -139,7 +139,13 @@ fn find_entity(
 ) -> Result<Found, CommandFailure> {
     let arguments = call.command.entity;
     found.with(|targets| {
-        select(context, &call.invocation, arguments.target, targets)?;
+        select(
+            context,
+            &call.invocation,
+            arguments.target,
+            DeadPlayers::Select,
+            targets,
+        )?;
         let target = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;

@@ -16,15 +16,19 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_engine_muxer.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine.workspace = true
+mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_player.workspace = true
-mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_use = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network.workspace = true

@@ -2,13 +2,11 @@ use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::{NameLookup, NameTable, Prototype, Prototypes};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registries::Tags;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_registries::{Registries, Tags};
+use mcrs_minecraft_resource::{ResourceLocation, TagKey};
 
 pub struct RegistryNames<'a> {
     registries: &'a Registries,
@@ -129,6 +127,12 @@ fn tag_name<R>(tags: &Tags<R>, id: u16) -> Option<ResourceLocation<'_>> {
         .iter()
         .find(|(tag, _)| tag.index() == usize::from(id))?;
     Some(name.as_location())
+}
+
+impl Prototypes for RegistryNames<'_> {
+    fn prototype(&self, kind: Kind) -> Option<&Prototype> {
+        self.items?.prototype(kind)
+    }
 }
 
 impl NameLookup for RegistryNames<'_> {

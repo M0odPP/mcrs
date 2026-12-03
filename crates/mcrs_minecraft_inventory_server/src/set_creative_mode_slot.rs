@@ -4,15 +4,18 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::InRef;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::MaxStackSize;
+use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::event::Received;
@@ -28,16 +31,27 @@ use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
 pub(crate) fn set_creative_mode_slot(
     received: On<Received<ServerboundSetCreativeModeSlot>>,
     wire_names: WireNames,
+    vitals: Query<&Vitals>,
     mut inputs: MessageWriter<InventoryInput>,
 ) {
+    if vitals
+        .get(received.entity)
+        .is_ok_and(|vitals| !vitals.has_health())
+    {
+        return;
+    }
     let unlimited = NbtBudget {
         bytes: u64::MAX,
         tags: u64::MAX,
     };
     let read = mcrs_minecraft_nbt::with_nbt_budget(unlimited, || {
         let packet = received.packet()?;
-        let stack = packet.item.read(&wire_names.names()).ok()?;
-        Some((packet.slot, stack))
+        let names = wire_names.names();
+        let stack = packet.item.read(&names).ok()?;
+        Some((
+            packet.slot,
+            stack.map(|stack| ItemStack::normalize(stack, &names)),
+        ))
     });
     let Ok(Some((slot, stack))) = read else {
         return;
@@ -78,7 +92,8 @@ pub(crate) fn apply_creative_packet(
     let stack = stack.as_ref();
     let creative = game_mode.is_some_and(|game_mode| game_mode.0 == GameMode::Creative);
     let fits = stack.is_none_or(|stack| {
-        stack.count.get() <= Count::capacity(table.effective::<MaxStackSize>(stack))
+        stack.count().get()
+            <= Count::capacity(StackWithTable::new(stack, &*table).get::<MaxStackSize>())
     });
     let entry = u16::try_from(slot)
         .ok()

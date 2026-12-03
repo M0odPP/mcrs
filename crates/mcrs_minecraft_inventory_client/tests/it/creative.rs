@@ -56,7 +56,8 @@ fn with_length(world: &World, stack: &ItemStack) -> WireStackWithLength {
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    WireStackWithLength::write(Some(stack), &names).expect("the stack has a wire form")
+    WireStackWithLength::write(Some(stack.as_template()), &names)
+        .expect("the stack has a wire form")
 }
 
 #[test]

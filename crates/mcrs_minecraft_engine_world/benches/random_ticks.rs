@@ -1,12 +1,11 @@
-#![expect(clippy::expect_used, reason = "a bench reports a failure by panicking")]
-
 use std::hint::black_box;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
-use mcrs_minecraft_engine_world::world::storage::random_ticks::{RandomListing, RandomTickIndex};
+use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
+use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig, Kinds,
@@ -166,8 +165,10 @@ fn world(stone: BlockStateId, grass: BlockStateId, table: &RandomTickTable) -> W
 }
 
 fn random_ticks(c: &mut Criterion) {
-    let stone = BlockStateId::checked(1, 3).expect("a state of the table");
-    let grass = BlockStateId::checked(2, 3).expect("a state of the table");
+    let (Some(stone), Some(grass)) = (BlockStateId::checked(1, 3), BlockStateId::checked(2, 3))
+    else {
+        return;
+    };
     let table = RandomTickTable::new([grass], |_| RandomTicks::BLOCK);
     let mut world = world(stone, grass, &table);
     let behaviour = Counted::default();

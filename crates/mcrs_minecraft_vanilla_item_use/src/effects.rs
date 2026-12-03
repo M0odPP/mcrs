@@ -1,11 +1,12 @@
 use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::player_state::{Effect, EffectData, PlayerFileState};
+use mcrs_minecraft_engine_player::{Effect, EffectData, PlayerFileState};
 use mcrs_minecraft_engine_registries::RegistryNames;
 use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
-use mcrs_minecraft_item_stack::{
-    ConsumeEffect, EffectDetails, EffectInstance, Food, MobEffectSet, NameLookup, NameTable,
+use mcrs_minecraft_item_component::{
+    ConsumeEffect, EffectDetails, EffectInstance, Food, MobEffectSet,
 };
+use mcrs_minecraft_item_stack::{NameLookup, NameTable};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{ResourceLocation, TagKey};
 

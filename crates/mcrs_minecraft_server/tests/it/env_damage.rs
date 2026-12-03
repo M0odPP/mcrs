@@ -11,10 +11,9 @@ use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_command_world::WorldCommandsPlugin;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine::OwnEquipment;
-use mcrs_minecraft_engine::bus::PacketPayload;
-use mcrs_minecraft_engine::player_state::{Effect, PlayerFileState};
-use mcrs_minecraft_engine::server_edit::ServerStateHostPlugin;
+use mcrs_minecraft_engine_host::ServerStateHostPlugin;
+use mcrs_minecraft_engine_player::{Effect, OwnEquipment, PlayerFileState};
+use mcrs_minecraft_engine_shared::PacketPayload;
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::palette::BiomePalette;
 use mcrs_minecraft_engine_world::world::dimension::Dimension;
@@ -89,7 +88,7 @@ fn start_env_server() -> PlayServer {
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         WorldCommandsPlugin,
-        VanillaBlocksPlugin,
+        VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
         VanillaPlayerPosePlugin,
         VanillaEntityAttributesPlugin,

@@ -2,11 +2,11 @@ use std::io::Write;
 
 use alloc::vec::Vec;
 
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
-use crate::ItemStack;
-use crate::Kind;
 use crate::NameLookup;
 use crate::WireError;
 use crate::wire::Entries;
@@ -21,13 +21,16 @@ pub struct WireStackWithLength(WireFrame);
 impl WireStackWithLength {
     pub const EMPTY: Self = Self(WireFrame::EMPTY);
 
-    pub fn write<L: NameLookup>(stack: Option<&ItemStack>, names: &L) -> Result<Self, WireError> {
+    pub fn write<L: NameLookup>(
+        stack: Option<&ItemTemplate>,
+        names: &L,
+    ) -> Result<Self, WireError> {
         let mut bytes = Vec::new();
         write_frame(stack, names, Entries::LengthPrefixed, &mut bytes)?;
         WireFrame::written(bytes).map(Self)
     }
 
-    pub fn read<L: NameLookup>(&self, names: &L) -> Result<Option<ItemStack>, WireError> {
+    pub fn read<L: NameLookup>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {
         self.0
             .read(|input| read_frame(input, names, Entries::LengthPrefixed))
     }

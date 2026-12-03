@@ -27,7 +27,7 @@ use mcrs_minecraft_resource::{Id, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::fixture::{blocks, state};
+use crate::fixture::{blocks, exact_stacks, state};
 
 const MAGIC: &[u8; 8] = b"MCLOOTR0";
 
@@ -355,7 +355,10 @@ fn decode(stack: &SavedStack, replay: &Replay) -> Option<ItemStack> {
     ))
     .expect("the stack is SNBT");
     let names = RegistryNames::new(&replay.registries, &replay.items);
-    Some(read_saved(&saved, &names).expect("a stack of the vanilla registries"))
+    Some(ItemStack::normalize(
+        read_saved(&saved, &names).expect("a stack of the vanilla registries"),
+        &names,
+    ))
 }
 
 fn block_state(text: &str) -> BlockStateId {
@@ -496,7 +499,8 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
                 .expect("the context of the case");
             let expected: Vec<Option<ItemStack>> =
                 expected.iter().map(|stack| decode(stack, replay)).collect();
-            (stacks != expected).then(|| format!("stacks {stacks:?}, expected {expected:?}"))
+            (!exact_stacks(&stacks, &expected))
+                .then(|| format!("stacks {stacks:?}, expected {expected:?}"))
         }
         Outcome::Fill { slots, items } => {
             let name = case
@@ -521,7 +525,8 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
                 let slot = usize::try_from(*slot).expect("slot index");
                 *expected.get_mut(slot).expect("slot in range") = decode(saved, replay);
             }
-            (actual != expected).then(|| format!("slots {actual:?}, expected {expected:?}"))
+            (!exact_stacks(&actual, &expected))
+                .then(|| format!("slots {actual:?}, expected {expected:?}"))
         }
         Outcome::Tests(expected) => {
             let condition = condition(case)?;

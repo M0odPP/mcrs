@@ -1,7 +1,7 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::query::{Added, Changed, Or, With};
 use bevy_ecs::system::{Local, Populated};
-use mcrs_minecraft_engine::player_state::PlayerFileState;
+use mcrs_minecraft_engine_player::PlayerFileState;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{
@@ -30,10 +30,6 @@ impl Default for PowderSnowModifierKey {
     }
 }
 
-#[expect(
-    clippy::type_complexity,
-    reason = "Player attributes need update when frozen ticks change or attributes appear"
-)]
 pub(crate) fn sync_powder_snow_speed(
     mut players: Populated<
         (&PlayerFileState, &mut AttributeInstances),

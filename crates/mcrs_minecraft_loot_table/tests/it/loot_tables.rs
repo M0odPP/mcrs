@@ -2,7 +2,8 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_engine_registries::test_item_table;
 use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
-use mcrs_minecraft_item_stack::{Count, ItemStack};
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table::{
@@ -496,7 +497,7 @@ fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
         );
         assert_eq!(rolled, expected);
         if expected.is_err() {
-            assert_eq!(stacks, []);
+            assert!(stacks.is_empty(), "{stacks:?}");
         }
     }
 }
@@ -716,13 +717,16 @@ fn loot_ctr_001_to_005_fill_spreads_splits_truncates_and_allocates_zero() {
     let (mut rng_a, mut rng_b) = (XoroshiroRandom::new(7), XoroshiroRandom::new(9));
     let mut slots = [None, marker.clone(), None, None, None];
     fill_added(table, &input, &mut rng_a, &mut scratch, &mut slots);
-    assert_eq!(slots[1], marker, "non-free intact");
+    assert!(
+        ItemStack::exact_option(slots[1].as_ref(), marker.as_ref()),
+        "non-free intact"
+    );
     let count_of = |name| -> u8 {
         slots
             .iter()
             .flatten()
-            .filter(|s| s.kind == item(name))
-            .map(|s| s.count.get())
+            .filter(|stack| stack.kind() == item(name))
+            .map(|stack| stack.count().get())
             .sum()
     };
     let split_ok = count_of("minecraft:stick") == 5

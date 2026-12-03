@@ -1,5 +1,6 @@
 use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
-use mcrs_minecraft_item_stack::{Count, ItemStack};
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::loot::LootTable;
 use mcrs_minecraft_loot_condition::{
@@ -137,7 +138,7 @@ impl LootTables {
         );
         shuffle(free, random);
         for stack in rolled.drain(..).flatten() {
-            (if stack.count.get() > 1 {
+            (if stack.count().get() > 1 {
                 &mut *split
             } else {
                 &mut *kept
@@ -154,13 +155,14 @@ impl LootTables {
                 break;
             };
             let mut stack = split.remove(index);
-            let take = between(random, 1, i32::from(stack.count.get()) / 2).unwrap_or(1);
-            let rest = i32::from(stack.count.get()) - take;
+            let take = between(random, 1, i32::from(stack.count().get()) / 2).unwrap_or(1);
+            let rest = i32::from(stack.count().get()) - take;
             if let (Some(rest), Some(taken)) = (to_count(rest), to_count(take)) {
                 let mut part = stack.clone();
-                (stack.count, part.count) = (rest, taken);
+                stack.set_count(rest);
+                part.set_count(taken);
                 for piece in [stack, part] {
-                    (if piece.count.get() > 1 && random.next_bool() {
+                    (if piece.count().get() > 1 && random.next_bool() {
                         &mut *split
                     } else {
                         &mut *kept

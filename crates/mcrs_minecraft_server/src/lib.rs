@@ -18,13 +18,13 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_command_world::WorldCommandsPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
-use mcrs_minecraft_engine::persisted_registry::PersistedAppExt;
 use mcrs_minecraft_engine_attributes::PlayerAttributesPlugin;
 use mcrs_minecraft_engine_brain::MobBrainPlugin;
 use mcrs_minecraft_engine_item::ItemPersistencePlugin;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_shared::PersistedAppExt;
 use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_entity::damage_type_tag_keys::PANIC_CAUSES;
@@ -69,13 +69,19 @@ impl Default for MinecraftServerPlugins {
                 ..Default::default()
             },
             worlds: DimensionWorldsPlugin::default(),
-            world_gen: WorldGenPlugin,
+            world_gen: WorldGenPlugin::default(),
             network: ServerNetworkPlugin::default(),
         }
     }
 }
 
 impl MinecraftServerPlugins {
+    #[must_use]
+    pub fn with_local_packs(mut self, extra: impl IntoIterator<Item = String>) -> Self {
+        self.core.local_packs.extend(extra);
+        self
+    }
+
     pub fn embedded() -> Self {
         let defaults = Self::default();
         Self {
@@ -109,7 +115,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaCreativeRangePlugin)
             .add(VanillaItemEntityPlugin)
             .add(VanillaFallingBlockPlugin)
-            .add(VanillaBlocksPlugin)
+            .add(VanillaBlocksPlugin::default())
             .add(VanillaMobBrainPlugin)
             .add(VanillaItemPlugin)
             .add(VanillaBlockPlacePlugin)

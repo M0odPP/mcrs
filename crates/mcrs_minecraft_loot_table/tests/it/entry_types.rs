@@ -1,7 +1,9 @@
+use mcrs_minecraft_engine_registries::test_item_table;
 use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
-use mcrs_minecraft_item_stack::{
-    BundleContents, ChargedProjectiles, Container, Count, ItemStack, MaxStackSize,
+use mcrs_minecraft_item_component::{
+    BundleContents, ChargedProjectiles, Container, Count, MaxStackSize,
 };
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContainer, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table::{
@@ -13,7 +15,7 @@ use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_test_alloc::allocations;
 
-use crate::fixture::{Around, context, item, names, state, stream, tool};
+use crate::fixture::{Around, context, exact_stacks, item, names, state, stream, tool};
 use crate::loot_tables::{ADDED, CHAIN, added_table, roll_with_stream};
 
 fn stick(count: u8) -> (String, u8) {
@@ -97,7 +99,7 @@ fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
     let sticks = ItemStack::new(item("minecraft:stick"), Count::new(3).expect("a count"));
     let given = [Some(enchanted), None, Some(sticks)];
     let large = ItemStack::new(item("minecraft:stick"), Count::new(99).expect("a count"));
-    let large = [Some(large.set(MaxStackSize(99)))];
+    let large = [Some(large.set(MaxStackSize(99), &test_item_table()))];
     for (table, contents, sherds, expected) in [
         ("t:dynamic", &given[..], &[][..], given.to_vec()),
         ("t:dynamic", &[][..], &given[..], vec![]),
@@ -107,11 +109,9 @@ fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
         let mut context = context(state("minecraft:stone", &[]), None);
         context.contents = contents;
         context.sherds = sherds;
-        assert_eq!(
-            roll_in(table, &context),
-            (expected, fresh(table)),
-            "{table}"
-        );
+        let (stacks, random) = roll_in(table, &context);
+        assert_eq!(random, fresh(table), "{table}");
+        assert!(exact_stacks(&stacks, &expected), "{table}");
     }
 }
 
@@ -360,17 +360,24 @@ fn loot_evl_013_slots_entry_validates_faults_and_evaluates_without_allocations()
     };
     let (all_table, block_table) = (lookup("s:all"), lookup("s:block"));
     let plain = |name| tool(name, &[]);
+    let items = test_item_table();
     let chest = plain("minecraft:chest").set(
         Container::new(vec![
             None,
-            Some(plain("minecraft:stick")),
-            Some(plain("minecraft:snowball")),
+            Some(plain("minecraft:stick").into_template()),
+            Some(plain("minecraft:snowball").into_template()),
         ])
         .expect("container"),
+        &items,
     );
-    let crossbow =
-        plain("minecraft:crossbow").set(ChargedProjectiles(vec![plain("minecraft:arrow")]));
-    let bundle = plain("minecraft:bundle").set(BundleContents(vec![plain("minecraft:snowball")]));
+    let crossbow = plain("minecraft:crossbow").set(
+        ChargedProjectiles(vec![plain("minecraft:arrow").into_template()]),
+        &items,
+    );
+    let bundle = plain("minecraft:bundle").set(
+        BundleContents(vec![plain("minecraft:snowball").into_template()]),
+        &items,
+    );
     let container_slots = [None, Some(plain("minecraft:stick")), Some(crossbow)];
     let (entity_slots, block_entity_slots) = ([Some(plain("minecraft:snowball"))], [Some(chest)]);
     let mut slot_context = LootContext::try_new(ContextKeySet::CommandSlotSource).expect("key set");

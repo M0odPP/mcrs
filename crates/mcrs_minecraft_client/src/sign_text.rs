@@ -6,8 +6,11 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_gui::sign_text::{
     self, Glow, OutlineRange, Paint, Side, Sight, SignQuad, packed_light,
 };
-use mcrs_minecraft_client_world::columns::{ColumnChange, ColumnStore, Columns, SignEntity};
+use mcrs_minecraft_client_world::column_change::ColumnChange;
+use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::sign::{SignBlock, sign_block};
+use mcrs_minecraft_client_world::sign_entity::SignEntity;
 use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
@@ -25,7 +28,7 @@ impl Plugin for SignTextPlugin {
             sync_signs
                 .run_if(resource_exists::<TextAssets>)
                 .run_if(resource_exists::<Blocks>)
-                .after(mcrs_minecraft_client_world::columns::ClientTerrainSet::Settle),
+                .after(mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet::Settle),
         );
     }
 }
@@ -40,7 +43,6 @@ struct Built {
 #[derive(Resource, Default)]
 struct SignScene {
     columns: HashMap<ColumnPos, Vec<Built>>,
-    revision: u64,
 }
 
 fn push_quad(quad: &SignQuad, cell: [i32; 3], page: &mut GlyphPage, out: &mut Vec<TextVertex>) {
@@ -120,7 +122,6 @@ fn build_column(
     };
     column
         .signs()
-        .iter()
         .filter_map(|sign| {
             let section = store.stored_section(SectionPos::from(sign.pos))?;
             let state = *section.blocks.get(LocalPos::from(sign.pos).index())?;
@@ -135,7 +136,7 @@ fn holds_signs(store: &ColumnStore, scene: &SignScene, pos: ColumnPos) -> bool {
     scene.columns.contains_key(&pos)
         || store
             .get(pos)
-            .is_some_and(|column| !column.signs().is_empty())
+            .is_some_and(|column| column.signs().next().is_some())
 }
 
 #[cfg_attr(
@@ -145,14 +146,7 @@ fn holds_signs(store: &ColumnStore, scene: &SignScene, pos: ColumnPos) -> bool {
         reason = "a column rebuilds only when its signs change or the camera crosses an outline range, and the built vertices move into `SignScene`"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the revision advances on every rebuild together with the rewritten vertices"
-    )
-)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(31))]
 fn sync_signs(
     store: Res<ColumnStore>,
     blocks: Res<Blocks>,
@@ -209,7 +203,7 @@ fn sync_signs(
     }
     let assets = &mut *assets;
     assets.flush(&mut images);
-    scene.revision += 1;
+    text.revision += 1;
     text.vertices.clear();
     text.vertices.extend(
         scene
@@ -221,5 +215,4 @@ fn sync_signs(
     if text.texture.as_ref() != Some(&assets.image) {
         text.texture = Some(assets.image.clone());
     }
-    text.revision = scene.revision;
 }

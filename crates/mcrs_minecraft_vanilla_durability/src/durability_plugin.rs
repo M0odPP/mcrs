@@ -1,12 +1,11 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::{on_message, resource_exists_and_changed};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
-use mcrs_minecraft_engine::PoseSystems;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::player_signal::PlayerSignal;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, MeleeAttackHit};
 use mcrs_minecraft_engine_item::ItemSet;
+use mcrs_minecraft_engine_player::{PlayerSignal, PoseSystems};
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsSet;
+use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
 use mcrs_minecraft_engine_world::block_drops::BlockBroken;
 use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_registries::CurrentRegistries;

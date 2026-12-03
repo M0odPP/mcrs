@@ -1,140 +1,180 @@
-use alloc::vec::Vec;
+use mcrs_minecraft_item_component::BuiltinKey;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::ItemComponent;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::MaxDamage;
+use mcrs_minecraft_item_component::PatchEntry;
 
 use crate::BreakBehavior;
-use crate::Builtin;
-use crate::BuiltinKey;
-use crate::Count;
-use crate::Damage;
 use crate::DamageOutcome;
-use crate::ItemComponent;
-use crate::ItemDefaults;
-use crate::Kind;
-use crate::MaxDamage;
-use crate::PatchEntry;
-use crate::patch_key::PatchKey;
+use crate::Prototype;
+use crate::Prototypes;
 
-#[derive(Clone, Debug, PartialEq, Hash)]
+#[derive(Clone, Debug, Hash)]
 pub struct ItemStack {
-    pub kind: Kind,
-    pub count: Count,
-    patch: Vec<PatchEntry>,
+    template: ItemTemplate,
 }
 
 impl ItemStack {
     #[must_use]
     pub fn new(kind: Kind, count: Count) -> Self {
         Self {
-            kind,
-            count,
-            patch: Vec::new(),
+            template: ItemTemplate::new(kind, count),
         }
     }
 
     #[must_use]
-    pub fn set<T: ItemComponent>(mut self, value: T) -> Self {
-        self.put(T::patch_key(), Some(value.into_entry()));
-        self
+    pub fn normalize(mut template: ItemTemplate, prototypes: &(impl Prototypes + ?Sized)) -> Self {
+        let prototype = prototypes.prototype(template.kind);
+        template.retain(|entry| has_effect(entry, prototype));
+        Self { template }
     }
 
     #[must_use]
-    pub fn unset<T: ItemComponent>(mut self) -> Self {
-        self.put(T::patch_key(), T::builtin_key().map(PatchEntry::Removal));
-        self
+    pub fn kind(&self) -> Kind {
+        self.template.kind
+    }
+
+    #[must_use]
+    pub fn count(&self) -> Count {
+        self.template.count
+    }
+
+    pub fn set_count(&mut self, count: Count) {
+        self.template.count = count;
     }
 
     #[must_use]
     pub fn patch(&self) -> &[PatchEntry] {
-        &self.patch
+        self.template.patch()
     }
 
     #[must_use]
-    pub fn mergeable(&self, other: &Self) -> bool {
-        self.kind == other.kind && self.patch == other.patch
+    pub fn as_template(&self) -> &ItemTemplate {
+        &self.template
     }
 
-    #[doc(hidden)]
     #[must_use]
-    pub fn with_entry(mut self, entry: PatchEntry) -> Self {
-        self.put_entry(entry);
+    pub fn into_template(self) -> ItemTemplate {
+        self.template
+    }
+
+    #[must_use]
+    pub fn set<T: ItemComponent>(
+        mut self,
+        value: T,
+        prototypes: &(impl Prototypes + ?Sized),
+    ) -> Self {
+        let prototype = prototypes.prototype(self.kind());
+        if prototype.and_then(Prototype::get::<T>) == Some(&value) {
+            self.template.retain(|entry| !T::is_entry_of(entry));
+        } else {
+            self.template = self.template.set(value);
+        }
         self
     }
 
     #[must_use]
-    pub fn effective<'a, T: ItemComponent + 'static>(
-        &'a self,
-        defaults: &'a impl ItemDefaults,
-    ) -> Option<&'a T> {
-        let key = T::patch_key();
-        if let Some(entry) = self.patch_entry(key) {
-            return match entry {
-                PatchEntry::Value(value) => T::from_builtin(value),
-                _ => None,
-            };
+    pub fn unset<T: ItemComponent>(mut self, prototypes: &(impl Prototypes + ?Sized)) -> Self {
+        let prototype = prototypes.prototype(self.kind());
+        if prototype.and_then(Prototype::get::<T>).is_some() {
+            self.template = self.template.unset::<T>();
+        } else {
+            self.template.retain(|entry| !T::is_entry_of(entry));
         }
-        if let Some(found) = defaults
-            .default_components(self.kind)
-            .iter()
-            .find_map(T::from_builtin)
-        {
-            return Some(found);
-        }
-        let _ = T::builtin_key()?;
-        T::neutral()
+        self
     }
 
     #[must_use]
-    pub fn has_effective(&self, defaults: &impl ItemDefaults, key: BuiltinKey) -> bool {
-        if let Some(entry) = self.patch_entry(PatchKey::Builtin(key)) {
+    pub fn effective<'a, T: ItemComponent>(
+        &'a self,
+        prototypes: &'a (impl Prototypes + ?Sized),
+    ) -> Option<&'a T> {
+        match self
+            .template
+            .patch()
+            .iter()
+            .find(|entry| T::is_entry_of(entry))
+        {
+            Some(PatchEntry::Value(value)) => T::from_builtin(value),
+            Some(
+                PatchEntry::Removal(_)
+                | PatchEntry::Undecoded(_)
+                | PatchEntry::UndecodedRemoval(_)
+                | PatchEntry::UndecodedWire(_)
+                | PatchEntry::Custom(_),
+            ) => None,
+            None => prototypes.prototype(self.kind())?.get(),
+        }
+    }
+
+    #[must_use]
+    pub fn has_effective(&self, prototypes: &(impl Prototypes + ?Sized), key: BuiltinKey) -> bool {
+        if let Some(entry) = self
+            .template
+            .patch()
+            .iter()
+            .find(|entry| entry.builtin_key() == Some(key))
+        {
             return !matches!(
                 entry,
                 PatchEntry::Removal(_) | PatchEntry::UndecodedRemoval(_)
             );
         }
-        defaults
-            .default_components(self.kind)
-            .iter()
-            .any(|component| component.key() == key)
+        prototypes
+            .prototype(self.kind())
+            .is_some_and(|prototype| prototype.component(key).is_some())
     }
 
     #[must_use]
-    pub fn is_damageable(&self, defaults: &impl ItemDefaults) -> bool {
-        self.has_effective(defaults, BuiltinKey::MaxDamage)
-            && self.has_effective(defaults, BuiltinKey::Damage)
-            && !self.has_effective(defaults, BuiltinKey::Unbreakable)
+    pub fn is_damageable(&self, prototypes: &(impl Prototypes + ?Sized)) -> bool {
+        self.has_effective(prototypes, BuiltinKey::MaxDamage)
+            && self.has_effective(prototypes, BuiltinKey::Damage)
+            && !self.has_effective(prototypes, BuiltinKey::Unbreakable)
     }
 
     #[must_use]
-    pub fn max_damage(&self, defaults: &impl ItemDefaults) -> i32 {
-        self.effective::<MaxDamage>(defaults).map_or(0, |max| max.0)
+    pub fn max_damage(&self, prototypes: &(impl Prototypes + ?Sized)) -> i32 {
+        self.effective::<MaxDamage>(prototypes)
+            .map_or(0, |max| max.0)
     }
 
     #[must_use]
-    pub fn damage_value(&self, defaults: &impl ItemDefaults) -> i32 {
+    pub fn damage_value(&self, prototypes: &(impl Prototypes + ?Sized)) -> i32 {
         let damage = self
-            .effective::<Damage>(defaults)
+            .effective::<Damage>(prototypes)
             .map_or(0, |damage| damage.0);
-        damage.min(self.max_damage(defaults)).max(0)
+        damage.min(self.max_damage(prototypes)).max(0)
     }
 
-    pub fn set_damage(&mut self, damage: i32, defaults: &impl ItemDefaults) {
-        let clamped = damage.min(self.max_damage(defaults)).max(0);
-        self.set_normalized(Builtin::Damage(Damage(clamped)), defaults);
-    }
-
-    #[must_use]
-    pub fn is_damaged(&self, defaults: &impl ItemDefaults) -> bool {
-        self.is_damageable(defaults) && self.damage_value(defaults) > 0
-    }
-
-    #[must_use]
-    pub fn is_broken(&self, defaults: &impl ItemDefaults) -> bool {
-        self.is_damageable(defaults) && self.damage_value(defaults) >= self.max_damage(defaults)
+    pub fn set_damage(&mut self, damage: i32, prototypes: &(impl Prototypes + ?Sized)) {
+        let clamped = damage.min(self.max_damage(prototypes)).max(0);
+        let value = Damage(clamped);
+        let prototype = prototypes.prototype(self.kind());
+        if prototype.and_then(Prototype::get::<Damage>) == Some(&value) {
+            self.template.retain(|entry| !Damage::is_entry_of(entry));
+        } else {
+            self.template.put_entry(value.into_entry());
+        }
     }
 
     #[must_use]
-    pub fn next_damage_will_break(&self, defaults: &impl ItemDefaults) -> bool {
-        self.is_damageable(defaults)
-            && self.damage_value(defaults) >= self.max_damage(defaults).saturating_sub(1)
+    pub fn is_damaged(&self, prototypes: &(impl Prototypes + ?Sized)) -> bool {
+        self.is_damageable(prototypes) && self.damage_value(prototypes) > 0
+    }
+
+    #[must_use]
+    pub fn is_broken(&self, prototypes: &(impl Prototypes + ?Sized)) -> bool {
+        self.is_damageable(prototypes)
+            && self.damage_value(prototypes) >= self.max_damage(prototypes)
+    }
+
+    #[must_use]
+    pub fn next_damage_will_break(&self, prototypes: &(impl Prototypes + ?Sized)) -> bool {
+        self.is_damageable(prototypes)
+            && self.damage_value(prototypes) >= self.max_damage(prototypes).saturating_sub(1)
     }
 
     #[must_use]
@@ -142,20 +182,20 @@ impl ItemStack {
         mut self,
         amount: i32,
         behavior: BreakBehavior,
-        defaults: &impl ItemDefaults,
+        prototypes: &(impl Prototypes + ?Sized),
     ) -> (Option<Self>, DamageOutcome) {
-        if !self.is_damageable(defaults) || amount == 0 {
+        if !self.is_damageable(prototypes) || amount == 0 {
             return (Some(self), DamageOutcome::Unchanged);
         }
-        let current = self.damage_value(defaults);
-        let max = self.max_damage(defaults);
+        let current = self.damage_value(prototypes);
+        let max = self.max_damage(prototypes);
         let sum = current.saturating_add(amount);
         match behavior {
             BreakBehavior::ClampBelowMax => {
                 let ceiling = max.saturating_sub(1).max(0);
                 let target = sum.clamp(0, ceiling);
-                self.set_damage(target, defaults);
-                let next = self.damage_value(defaults);
+                self.set_damage(target, prototypes);
+                let next = self.damage_value(prototypes);
                 let outcome = if next == current {
                     DamageOutcome::Unchanged
                 } else {
@@ -164,17 +204,17 @@ impl ItemStack {
                 (Some(self), outcome)
             }
             BreakBehavior::BreakAtMax => {
-                self.set_damage(sum, defaults);
-                if self.is_broken(defaults) {
-                    let kind = self.kind;
-                    let remaining = self.count.get().saturating_sub(1);
+                self.set_damage(sum, prototypes);
+                if self.is_broken(prototypes) {
+                    let kind = self.kind();
+                    let remaining = self.count().get().saturating_sub(1);
                     let next_stack = Count::new(remaining).map(|count| {
-                        self.count = count;
+                        self.set_count(count);
                         self
                     });
                     (next_stack, DamageOutcome::Broken(kind))
                 } else {
-                    let next = self.damage_value(defaults);
+                    let next = self.damage_value(prototypes);
                     let outcome = if next == current {
                         DamageOutcome::Unchanged
                     } else {
@@ -186,52 +226,42 @@ impl ItemStack {
         }
     }
 
-    fn patch_entry(&self, key: PatchKey<'_>) -> Option<&PatchEntry> {
-        let index = self
-            .patch
-            .binary_search_by(|present| present.key().cmp(&key))
-            .ok()?;
-        self.patch.get(index)
+    #[must_use]
+    pub fn same_item(&self, other: &Self) -> bool {
+        self.kind() == other.kind()
     }
 
-    fn set_normalized(&mut self, value: Builtin, defaults: &impl ItemDefaults) {
-        let key = PatchKey::Builtin(value.key());
-        let matches_default = defaults
-            .default_components(self.kind)
-            .iter()
-            .any(|default| default == &value);
-        if matches_default {
-            self.put(key, None);
-        } else {
-            self.put(key, Some(PatchEntry::Value(value)));
-        }
+    #[must_use]
+    pub fn same_components(&self, other: &Self) -> bool {
+        self.same_item(other) && self.patch() == other.patch()
     }
 
-    pub(crate) fn put_entry(&mut self, entry: PatchEntry) {
-        let found = self
-            .patch
-            .binary_search_by(|present| present.key().cmp(&entry.key()));
-        match found {
-            Ok(index) => {
-                if let Some(present) = self.patch.get_mut(index) {
-                    *present = entry;
-                }
-            }
-            Err(index) => self.patch.insert(index, entry),
-        }
+    #[must_use]
+    pub fn exact(&self, other: &Self) -> bool {
+        self.same_components(other) && self.count() == other.count()
     }
 
-    fn put(&mut self, key: PatchKey<'static>, entry: Option<PatchEntry>) {
-        match entry {
-            Some(entry) => self.put_entry(entry),
-            None => {
-                if let Ok(index) = self
-                    .patch
-                    .binary_search_by(|present| present.key().cmp(&key))
-                {
-                    self.patch.remove(index);
-                }
-            }
+    #[must_use]
+    pub fn exact_option(left: Option<&Self>, right: Option<&Self>) -> bool {
+        match (left, right) {
+            (Some(left), Some(right)) => left.exact(right),
+            (None, None) => true,
+            (Some(_), None) | (None, Some(_)) => false,
         }
+    }
+}
+
+fn has_effect(entry: &PatchEntry, prototype: Option<&Prototype>) -> bool {
+    match entry {
+        PatchEntry::Value(value) => {
+            prototype.and_then(|prototype| prototype.component(value.key())) != Some(value)
+        }
+        PatchEntry::Removal(key) => {
+            prototype.is_some_and(|prototype| prototype.component(*key).is_some())
+        }
+        PatchEntry::Custom(_)
+        | PatchEntry::Undecoded(_)
+        | PatchEntry::UndecodedRemoval(_)
+        | PatchEntry::UndecodedWire(_) => true,
     }
 }

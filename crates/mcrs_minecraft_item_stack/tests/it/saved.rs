@@ -3,51 +3,52 @@ use std::num::NonZeroU8;
 
 use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_stack::AttributeId;
-use mcrs_minecraft_item_stack::AttributeModifier;
-use mcrs_minecraft_item_stack::AttributeModifiers;
-use mcrs_minecraft_item_stack::BlockId;
-use mcrs_minecraft_item_stack::BlockSet;
-use mcrs_minecraft_item_stack::BlockTagId;
-use mcrs_minecraft_item_stack::BuiltinKey;
-use mcrs_minecraft_item_stack::ComponentType;
-use mcrs_minecraft_item_stack::Consumable;
-use mcrs_minecraft_item_stack::ConsumeEffect;
-use mcrs_minecraft_item_stack::CustomName;
-use mcrs_minecraft_item_stack::Damage;
-use mcrs_minecraft_item_stack::DimensionPos;
-use mcrs_minecraft_item_stack::EffectInstance;
-use mcrs_minecraft_item_stack::EnchantmentId;
-use mcrs_minecraft_item_stack::EnchantmentLevel;
-use mcrs_minecraft_item_stack::Enchantments;
-use mcrs_minecraft_item_stack::EntityTypeId;
-use mcrs_minecraft_item_stack::EntityTypeSet;
-use mcrs_minecraft_item_stack::Equippable;
-use mcrs_minecraft_item_stack::EquippableSlot;
-use mcrs_minecraft_item_stack::Food;
-use mcrs_minecraft_item_stack::ItemModel;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::LodestoneTracker;
-use mcrs_minecraft_item_stack::MaxDamage;
-use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_item_stack::MobEffectSet;
-use mcrs_minecraft_item_stack::MobEffectTagId;
-use mcrs_minecraft_item_stack::ModifierDisplay;
+use mcrs_minecraft_item_component::AttributeId;
+use mcrs_minecraft_item_component::AttributeModifier;
+use mcrs_minecraft_item_component::AttributeModifiers;
+use mcrs_minecraft_item_component::BlockId;
+use mcrs_minecraft_item_component::BlockSet;
+use mcrs_minecraft_item_component::BlockTagId;
+use mcrs_minecraft_item_component::Builtin;
+use mcrs_minecraft_item_component::BuiltinKey;
+use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component::Consumable;
+use mcrs_minecraft_item_component::ConsumeEffect;
+use mcrs_minecraft_item_component::CustomName;
+use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::DimensionPos;
+use mcrs_minecraft_item_component::EffectInstance;
+use mcrs_minecraft_item_component::EnchantmentId;
+use mcrs_minecraft_item_component::EnchantmentLevel;
+use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_item_component::EntityTypeId;
+use mcrs_minecraft_item_component::EntityTypeSet;
+use mcrs_minecraft_item_component::Equippable;
+use mcrs_minecraft_item_component::EquippableSlot;
+use mcrs_minecraft_item_component::Food;
+use mcrs_minecraft_item_component::ItemModel;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::LodestoneTracker;
+use mcrs_minecraft_item_component::MaxDamage;
+use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MobEffectSet;
+use mcrs_minecraft_item_component::MobEffectTagId;
+use mcrs_minecraft_item_component::ModifierDisplay;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::Rarity;
+use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_component::SlotGroup;
+use mcrs_minecraft_item_component::SoundEventRef;
+use mcrs_minecraft_item_component::Tool;
+use mcrs_minecraft_item_component::ToolRule;
+use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component::UseCooldown;
+use mcrs_minecraft_item_component::UseRemainder;
+use mcrs_minecraft_item_component::Weapon;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
-use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack::Rarity;
-use mcrs_minecraft_item_stack::RepairCost;
 use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_item_stack::SlotGroup;
-use mcrs_minecraft_item_stack::SlotStack;
-use mcrs_minecraft_item_stack::SoundEventRef;
-use mcrs_minecraft_item_stack::Tool;
-use mcrs_minecraft_item_stack::ToolRule;
-use mcrs_minecraft_item_stack::TooltipDisplay;
-use mcrs_minecraft_item_stack::Unbreakable;
-use mcrs_minecraft_item_stack::UseCooldown;
-use mcrs_minecraft_item_stack::UseRemainder;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_stack::read_saved_optional;
 use mcrs_minecraft_item_stack::read_saved_with_slot;
@@ -216,11 +217,13 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
     base.slot = SlotGroup::Mainhand;
     let mut hidden = modifier("test:hidden", -2.5, ModifierOperation::AddMultipliedTotal);
     hidden.display = ModifierDisplay::Hidden;
-    let mut tooltip = TooltipDisplay::hiding([
-        ComponentType(DAMAGE_TYPE),
-        ComponentType(MAX_STACK_SIZE_TYPE),
-    ]);
-    tooltip.hide_tooltip = true;
+    let tooltip = TooltipDisplay::new(
+        true,
+        [
+            ComponentType(DAMAGE_TYPE),
+            ComponentType(MAX_STACK_SIZE_TYPE),
+        ],
+    );
     let mut tag_rule = ToolRule::new(BlockSet::Tag(BlockTagId(MINEABLE_PICKAXE)))
         .with_speed(8.0)
         .expect("8 is a valid speed");
@@ -649,7 +652,7 @@ fn the_writer_names_the_rule_that_a_stack_breaks() {
         level: NonZeroU8::MIN,
     }])
     .expect("one enchantment");
-    let cases: [(ItemStack, SavedError); 5] = [
+    let cases: [(ItemTemplate, SavedError); 5] = [
         (stack(999, 1), SavedError::UnnamedId(NameTable::Item)),
         (stack(AIR, 1), SavedError::AirItem),
         (
@@ -691,11 +694,7 @@ fn the_optional_form_is_an_empty_map_and_the_slot_is_an_unsigned_byte() {
         let read = read_saved_with_slot(&saved(input), &Names).map(|slotted| slotted.slot);
         assert_eq!(read, expected, "{input}");
     }
-    let slotted = SlotStack {
-        slot: 255,
-        stack: stone,
-    };
-    let written = write_saved_with_slot(&slotted, &Names).expect("a stone has a saved form");
+    let written = write_saved_with_slot(255, &stone, &Names).expect("a stone has a saved form");
     assert_same(
         &written,
         &saved(r#"{id:"minecraft:stone",count:3,Slot:-1b}"#),
@@ -935,7 +934,7 @@ fn weapon_round_trips_and_validates_saved_form() {
     let decoded = read_saved(&nbt, &Names).expect("valid weapon saved form");
     assert_eq!(
         decoded,
-        stack(STONE, 1).set(mcrs_minecraft_item_stack::Weapon {
+        stack(STONE, 1).set(Weapon {
             item_damage_per_attack: 2,
             disable_blocking_for_seconds: 5.0,
         })
@@ -1120,7 +1119,7 @@ fn hidden_effect_depth_enforces_512_in_saved_form_and_round_trips_mob_effect_tag
     assert!(
         matches!(
             parsed_potion.patch(),
-            [PatchEntry::Value(mcrs_minecraft_item_stack::Builtin::PotionContents(contents))]
+            [PatchEntry::Value(Builtin::PotionContents(contents))]
                 if matches!(contents.custom_effects.as_slice(), [EffectInstance { hidden_effect: None, .. }])
         ),
         "potion_contents must strip nested hidden_effect on read"

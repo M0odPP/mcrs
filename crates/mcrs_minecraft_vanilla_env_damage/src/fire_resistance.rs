@@ -2,7 +2,7 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::query::{Changed, With};
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_damage::{DamageTags, Defence};
-use mcrs_minecraft_engine::player_state::PlayerFileState;
+use mcrs_minecraft_engine_player::PlayerFileState;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
 

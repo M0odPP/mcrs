@@ -6,12 +6,10 @@ use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_command_world::WorldCommandsPlugin;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::PlayerLivedTicks;
-use mcrs_minecraft_engine::bus::PacketPayload;
-use mcrs_minecraft_engine::network_id::player_network_id;
-use mcrs_minecraft_engine::player_state::{Effect, PlayerFileState};
-use mcrs_minecraft_engine::server_edit::{ServerEdit, ServerStateHostPlugin};
 use mcrs_minecraft_engine_damage::DamageTypeIds;
+use mcrs_minecraft_engine_host::ServerStateHostPlugin;
+use mcrs_minecraft_engine_player::{Effect, PlayerFileState, PlayerLivedTicks, player_network_id};
+use mcrs_minecraft_engine_shared::{PacketPayload, ServerEdit};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_game::MoveFlags;
@@ -55,7 +53,7 @@ fn start_server() -> PlayServer {
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         WorldCommandsPlugin,
-        VanillaBlocksPlugin,
+        VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
         VanillaPlayerAttackPlugin,

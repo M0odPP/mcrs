@@ -1,7 +1,6 @@
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::schedule::{IntoScheduleConfigs, LogLevel, ScheduleBuildSettings, Schedules};
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::server_edit::Weather;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, Weather};
 use mcrs_minecraft_engine_world::tick::TickSet;
 
 use crate::{VanillaWeatherDimensionPlugin, VanillaWeatherHostPlugin};

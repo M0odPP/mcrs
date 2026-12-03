@@ -1,10 +1,11 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_registries::RegistryNames;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
@@ -136,6 +137,25 @@ fn inv_cre_004_the_creative_packet_sets_an_entry_after_its_checks() {
 }
 
 #[test]
+fn pld_dev_008_a_dead_player_sets_no_creative_slot_and_drops_nothing() {
+    for slot in [36, -1] {
+        let mut app = app();
+        let world = app.world_mut();
+        let player = joined(world);
+        world
+            .entity_mut(player)
+            .insert((PlayerGameMode(GameMode::Creative), Vitals::new(0.0)));
+
+        send(world, player, slot, STONE, 3);
+        world.run_schedule(FixedUpdate);
+
+        assert_eq!(stacks(world, player), [(0, STONE, 5)], "slot {slot}");
+        assert_eq!(dropped(world), [], "slot {slot}");
+        assert_eq!(sent(world), Vec::<String>::new(), "slot {slot}");
+    }
+}
+
+#[test]
 fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
     let mut app = app();
     let world = app.world_mut();
@@ -148,8 +168,8 @@ fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    let stack =
-        WireStackWithLength::write(Some(&patched_stone()), &names).expect("the stack encodes");
+    let stack = WireStackWithLength::write(Some(patched_stone().as_template()), &names)
+        .expect("the stack encodes");
     body.extend_from_slice(stack.bytes());
     world.trigger(Received::<ServerboundSetCreativeModeSlot>::new(
         player,
@@ -159,9 +179,8 @@ fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
 
     world.run_schedule(FixedUpdate);
 
-    assert_eq!(
-        slot_stack(world, player, 0),
-        Some(patched_stone()),
+    assert!(
+        slot_stack(world, player, 0).is_some_and(|stack| stack.exact(&patched_stone())),
         "the set stack holds the patch"
     );
 }

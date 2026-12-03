@@ -1,7 +1,8 @@
-use mcrs_minecraft_item_stack::{
+use mcrs_minecraft_item_component::{
     AdditionalTradeCost, CustomName, Enchantable, EnchantmentId, Instrument, ItemName,
     OminousBottleAmplifier, PotionContents, RegistryValue, StewEffect, SuspiciousStewEffects,
 };
+use mcrs_minecraft_item_stack::{StackView, StackWithTable};
 use mcrs_minecraft_loot_condition::{LootWorld, bounded};
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -34,7 +35,11 @@ pub(crate) fn apply_extra<E: Copy, W: LootWorld<E>, R: Random>(
         ModifierOp::SetPotion(id) => {
             let mut contents = stack
                 .read()
-                .and_then(|r| items.effective::<PotionContents>(r).cloned())
+                .and_then(|read| {
+                    StackWithTable::new(read, items)
+                        .get::<PotionContents>()
+                        .cloned()
+                })
                 .unwrap_or_default();
             contents.potion = Some(*id);
             stack.set(contents, items);
@@ -76,8 +81,11 @@ fn set_stew<E: Copy, W: LootWorld<E>, R: Random>(
     let duration = raw.saturating_mul(if chosen.instant { 1 } else { 20 });
     let mut current = stack
         .read()
-        .and_then(|read| rules.items.effective::<SuspiciousStewEffects>(read))
-        .map(|effects| effects.0.clone())
+        .and_then(|read| {
+            StackWithTable::new(read, &rules.items)
+                .get::<SuspiciousStewEffects>()
+                .map(|effects| effects.0.clone())
+        })
         .unwrap_or_default();
     current.push(StewEffect {
         effect: chosen.effect,
@@ -126,10 +134,11 @@ fn enchant_with_levels<E: Copy, W: LootWorld<E>, R: Random>(
     let level_value = levels.read(evaluation.inputs(), random, scratch);
     let kind = stack.kind();
     let is_book = kind.is_some() && kind == rules.book;
-    let enchantable = stack
-        .read()
-        .and_then(|r| rules.items.effective::<Enchantable>(r))
-        .map(|v| v.0);
+    let enchantable = stack.read().and_then(|read| {
+        StackWithTable::new(read, &rules.items)
+            .get::<Enchantable>()
+            .map(|value| value.0)
+    });
     let mut results = Vec::new();
     if let (Some(kind), Some(value)) = (kind, enchantable) {
         let mut cost = enchantment_cost(level_value, value, random);

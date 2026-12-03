@@ -6,8 +6,14 @@ use bevy_ecs::schedule::SystemCondition;
 use bevy_time::Fixed;
 use bevy_time::Real;
 use bevy_time::Time;
+use fixture_sets::Age;
 use fixture_sets::Enabled;
+use fixture_sets::arrives_or_enabled;
+use fixture_sets::arrives_or_enabled_changed;
+use fixture_sets::count_aged;
+use fixture_sets::count_ages;
 use fixture_sets::enabled_changed;
+use fixture_sets::wait_for_file;
 
 #[derive(Component, PartialEq)]
 pub struct Score(pub u8);
@@ -46,6 +52,25 @@ fn reads_clock() {
 #[cfg_attr(mcrs_lint, expect(mcrs::blocking_in_system, reason = "fixture"))]
 fn reads_file_through_helper() {
     load();
+}
+
+#[cfg_attr(mcrs_lint, expect(mcrs::blocking_in_system, reason = "fixture"))]
+fn reads_file_through_dependency() {
+    wait_for_file();
+}
+
+#[cfg_attr(mcrs_lint, expect(mcrs::alloc_in_tick, reason = "fixture"))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
+fn allocates_through_dependency(ages: Query<&Age>) {
+    let total = count_ages(&ages) + count_ages(&ages);
+    let values: Vec<usize> = ages.iter().map(|_| total).collect();
+    drop(values);
+}
+
+#[cfg_attr(mcrs_lint, expect(mcrs::alloc_in_tick, reason = "fixture"))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
+fn allocates_through_two_dependencies(ages: Query<(Entity, &Age)>) {
+    let _aged = count_aged(&ages);
 }
 
 fn load() {
@@ -290,8 +315,47 @@ fn never_gates(scores: Query<&Score>) -> bool {
     scores.is_empty()
 }
 
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn score_ready(scores: Query<&Score>) -> bool {
+    scores.iter().len() > 1
+}
+
+fn enabled_flips() -> impl SystemCondition<()> {
+    resource_changed::<Switch>.or_else(resource_exists_and_changed::<Counter>)
+}
+
+fn arrives_or_ready<Kind: Component>() -> impl SystemCondition<()> {
+    any_match_filter::<Added<Kind>>
+        .or_else(enabled_flips())
+        .or_else(score_ready)
+}
+
+fn waits_or_arrives<Kind: Component>() -> impl SystemCondition<()> {
+    any_match_filter::<Added<Kind>>.or_else(score_waiting)
+}
+
+fn allocates_when_helper_gates(scores: Query<&Score>) {
+    collect_scores(&scores);
+}
+
+#[cfg_attr(mcrs_lint, expect(mcrs::alloc_in_tick, reason = "fixture"))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
+fn allocates_when_helper_waits(scores: Query<&Score>) {
+    collect_scores(&scores);
+}
+
 pub fn checks_directly(world: &mut World) -> bool {
     world.run_system_cached(never_gates).unwrap_or(false)
+}
+
+fn allocates_when_foreign_helper_gates(scores: Query<&Score>) {
+    collect_scores(&scores);
+}
+
+#[cfg_attr(mcrs_lint, expect(mcrs::alloc_in_tick, reason = "fixture"))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
+fn allocates_when_foreign_helper_waits(scores: Query<&Score>) {
+    collect_scores(&scores);
 }
 
 fn collect_scores(scores: &Query<&Score>) {
@@ -396,6 +460,11 @@ pub fn build_tick_rules(app: &mut App) {
             schedule_clock,
             writes,
             writes_on_change,
+            (
+                reads_file_through_dependency,
+                allocates_through_dependency,
+                allocates_through_two_dependencies,
+            ),
         )
             .run_if(gate),
     )
@@ -410,6 +479,10 @@ pub fn build_tick_rules(app: &mut App) {
             allocates_when_unmarked.run_if(score_waiting),
             allocates_when_marked_or.run_if(score_arrived.or_else(score_waiting)),
             allocates_when_negated.run_if(not(score_arrived)),
+            allocates_when_helper_gates.run_if(arrives_or_ready::<Score>()),
+            allocates_when_helper_waits.run_if(waits_or_arrives::<Score>()),
+            allocates_when_foreign_helper_gates.run_if(arrives_or_enabled_changed::<Score>()),
+            allocates_when_foreign_helper_waits.run_if(arrives_or_enabled::<Score>()),
             inserts_until_present.run_if(not(resource_exists::<Counter>)),
             (
                 allocates_per_message,

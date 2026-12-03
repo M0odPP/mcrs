@@ -1,12 +1,11 @@
-use crate::DeathMessage;
-use crate::PlayerDeathSet;
-use crate::PlayerVitalsSet;
 use crate::hide_dead_players::hide_dead_players;
 use crate::player_invulnerability::{fill_player_invulnerability, invulnerable};
 use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
 use crate::signal_hits::signal_player_hits;
+use crate::unload_dead_players::unload_dead_players;
+use crate::{DeathMessage, PlayerDeathSet, PlayerVitalsSet};
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
@@ -14,8 +13,8 @@ use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_damage::{Defence, HitRecord, Vitals};
-use mcrs_minecraft_engine::{OwnAttributesSet, PoseSystems, max_health};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
+use mcrs_minecraft_engine_player::{OwnAttributesSet, PoseSystems, max_health};
 use mcrs_minecraft_engine_world::entity::player::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -65,7 +64,6 @@ impl Plugin for PlayerVitalsPlugin {
             FixedUpdate,
             send_kill
                 .run_if(on_message::<Died>.or_else(on_message::<DeathMessage>))
-                .in_set(TickSet::Project)
                 .in_set(PlayerDeathSet::Notify)
                 .after(PlayerDeathSet::Describe)
                 .after(DamageSet::Report)
@@ -83,6 +81,12 @@ impl Plugin for PlayerVitalsPlugin {
             hide_dead_players
                 .in_set(TickSet::Project)
                 .after(signal_player_hits),
+        );
+        app.add_systems(
+            FixedUpdate,
+            unload_dead_players
+                .run_if(on_message::<Died>)
+                .in_set(TickSet::Project),
         );
         app.add_message::<RespawnRequest>();
         app.add_message::<ChangeDimensionRequest>();

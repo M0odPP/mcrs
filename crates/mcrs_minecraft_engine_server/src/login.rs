@@ -23,16 +23,15 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
-
-use mcrs_minecraft_engine::banlist::{BanEntry, BanList, EnforceBans};
-use mcrs_minecraft_engine::coordinator::ops::OpList;
-use mcrs_minecraft_engine::game_profile::GameProfile;
-use mcrs_minecraft_engine::muxer::disconnect::Departing;
-use mcrs_minecraft_engine::muxer::session::{HostAnchorRef, SessionBundle, SessionConnection};
-use mcrs_minecraft_engine::whitelist::{EnforceWhitelist, Whitelist};
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSessionCounter, Session, SessionPlacement,
+use crate::session_state::{
+    LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
 };
+
+use mcrs_minecraft_engine_edge::{Departing, HostAnchorRef, SessionBundle};
+use mcrs_minecraft_engine_shared::{
+    BanEntry, BanList, EnforceBans, EnforceWhitelist, GameProfile, OpList, Whitelist,
+};
+use mcrs_minecraft_engine_world::session::{Place, PlayerSessionCounter};
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct ChatSessionId(pub uuid::Uuid);
@@ -166,14 +165,6 @@ fn start_login_clock(
     }
 }
 
-#[derive(Debug, Default, Component, PartialEq, Eq, Clone, Copy)]
-pub enum LoginState {
-    #[default]
-    Hello,
-    AwaitingDeparture,
-    Accepted,
-}
-
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
 pub struct SingleplayerProfile {
     pub name: String,
@@ -205,7 +196,7 @@ fn invalid_player_name_reason() -> Text {
     )
 }
 
-pub fn banned_reason(entry: &BanEntry) -> Text {
+pub(crate) fn banned_reason(entry: &BanEntry) -> Text {
     let reason = match &entry.reason {
         Some(reason) => Text::text(reason.clone()),
         None => Text::translate("multiplayer.disconnect.banned.reason.default", Vec::new()),
@@ -220,12 +211,8 @@ pub fn banned_reason(entry: &BanEntry) -> Text {
     text
 }
 
-pub fn not_whitelisted_reason() -> Text {
+pub(crate) fn not_whitelisted_reason() -> Text {
     Text::translate("multiplayer.disconnect.not_whitelisted", Vec::new())
-}
-
-pub fn duplicate_login_reason() -> Text {
-    Text::translate("multiplayer.disconnect.duplicate_login", Vec::new())
 }
 
 fn server_full_reason() -> Text {
@@ -269,72 +256,6 @@ pub struct JoinRate {
 #[derive(Resource, Default)]
 struct JoinBuckets(HashMap<IpAddr, TokenBucket>);
 
-pub(crate) fn client_protocol(
-    state: ConnectionState,
-    login: Option<&LoginState>,
-) -> ConnectionState {
-    match state {
-        ConnectionState::Login if login == Some(&LoginState::Accepted) => {
-            ConnectionState::Configuration
-        }
-        state => state,
-    }
-}
-
-pub fn disconnect(con: &mut ServerSideConnection, state: ConnectionState, reason: Text) {
-    if let Err(error) = con.disconnect(state, reason) {
-        tracing::warn!("a disconnect could not be encoded: {error:#}");
-    }
-}
-
-#[derive(SystemParam)]
-pub struct SessionsById<'w, 's> {
-    anchors: Query<
-        'w,
-        's,
-        (
-            Entity,
-            &'static GameProfile,
-            &'static SessionPlacement,
-            Option<&'static SessionConnection>,
-        ),
-        With<Session>,
-    >,
-    departing: Query<'w, 's, &'static Departing>,
-}
-
-impl SessionsById<'_, '_> {
-    fn of(&self, id: uuid::Uuid) -> impl Iterator<Item = (Entity, Place, Option<Entity>)> {
-        self.anchors
-            .iter()
-            .filter(move |(_, profile, ..)| profile.id == id)
-            .map(|(anchor, _, placement, connection)| {
-                (
-                    anchor,
-                    placement.place(),
-                    connection.map(SessionConnection::entity),
-                )
-            })
-    }
-
-    fn saving(&self, id: uuid::Uuid) -> bool {
-        self.departing.iter().any(|departing| departing.id == id)
-    }
-
-    pub fn in_world(
-        &self,
-        id: uuid::Uuid,
-        own: Option<Entity>,
-        in_play: impl Fn(Entity) -> bool,
-    ) -> bool {
-        self.saving(id)
-            || self.of(id).any(|(anchor, place, connection)| {
-                Some(anchor) != own
-                    && (place != Place::Unplaced || connection.is_some_and(&in_play))
-            })
-    }
-}
-
 #[derive(SystemParam)]
 pub struct JoinCheck<'w> {
     bans: Res<'w, BanList>,
@@ -346,6 +267,14 @@ pub struct JoinCheck<'w> {
 impl JoinCheck<'_> {
     pub fn allows(&self, id: &uuid::Uuid) -> bool {
         self.whitelist.allows(id) || self.ops.get(id).is_some()
+    }
+
+    fn ban(&self, id: &uuid::Uuid) -> Option<&BanEntry> {
+        self.bans.active(id)
+    }
+
+    fn host(&self) -> Option<&SingleplayerProfile> {
+        self.host.as_deref()
     }
 }
 
@@ -395,11 +324,41 @@ pub struct Admission<'w, 's> {
 }
 
 impl Admission<'_, '_> {
-    fn refuse(&mut self, connection: Entity, con: &mut ServerSideConnection, reason: Text) {
-        disconnect(con, ConnectionState::Login, reason);
+    fn end_connection(&mut self, connection: Entity) {
         self.commands
             .entity(connection)
             .remove::<ServerSideConnection>();
+    }
+
+    fn refuse(&mut self, connection: Entity, con: &mut ServerSideConnection, reason: Text) {
+        disconnect(con, ConnectionState::Login, reason);
+        self.end_connection(connection);
+    }
+
+    fn await_forwarding(&mut self, connection: Entity) {
+        self.commands.entity(connection).insert(AwaitingForwarding);
+    }
+
+    fn finish_forwarding(&mut self, connection: Entity) {
+        self.commands
+            .entity(connection)
+            .remove::<AwaitingForwarding>();
+    }
+
+    fn hello_profile(&self, username: &str) -> GameProfile {
+        hello_profile(username, self.join_check.host())
+    }
+
+    fn refuse_unexpected_answer(&mut self, connection: Entity) {
+        let Ok((mut con, &state, &login, _)) = self.session_connections.get_mut(connection) else {
+            return;
+        };
+        disconnect(
+            &mut con,
+            client_protocol(state, Some(&login)),
+            ForwardingRefusal::UnexpectedAnswer.reason(),
+        );
+        self.end_connection(connection);
     }
 
     fn limit_refusal(&mut self, ip: IpAddr, id: uuid::Uuid) -> Option<Text> {
@@ -441,7 +400,7 @@ impl Admission<'_, '_> {
     }
 
     fn admit(&mut self, connection: Entity, con: &mut ServerSideConnection, profile: GameProfile) {
-        if let Some(ban) = self.join_check.bans.active(&profile.id) {
+        if let Some(ban) = self.join_check.ban(&profile.id) {
             tracing::info!(name = %profile.username, "login refused: banned");
             let reason = banned_reason(ban);
             self.refuse(connection, con, reason);
@@ -491,7 +450,7 @@ impl Admission<'_, '_> {
     }
 }
 
-pub fn handle_hello_packet(
+pub(crate) fn handle_hello_packet(
     event: On<Received<ServerboundHello<'static>>>,
     mut query: Query<&mut ServerSideConnection, (Without<LoginState>, Without<AwaitingForwarding>)>,
     forwarding: Option<Res<ProxyForwarding>>,
@@ -507,17 +466,14 @@ pub fn handle_hello_packet(
     }
     if forwarding.is_some() {
         con.write_packet(&forwarding_query());
-        admission
-            .commands
-            .entity(event.entity)
-            .insert(AwaitingForwarding);
+        admission.await_forwarding(event.entity);
         return;
     }
-    let profile = hello_profile(&pkt.username, admission.join_check.host.as_deref());
+    let profile = admission.hello_profile(&pkt.username);
     admission.admit(event.entity, &mut con, profile);
 }
 
-pub fn handle_custom_query_answer(
+pub(crate) fn handle_custom_query_answer(
     event: On<Received<ServerboundCustomQueryAnswer<'static>>>,
     mut query: Query<(&mut ServerSideConnection, Has<AwaitingForwarding>), Without<LoginState>>,
     forwarding: Option<Res<ProxyForwarding>>,
@@ -525,18 +481,7 @@ pub fn handle_custom_query_answer(
 ) {
     let connection = event.entity;
     let Ok((mut con, awaiting)) = query.get_mut(connection) else {
-        if let Ok((mut con, &state, &login, _)) = admission.session_connections.get_mut(connection)
-        {
-            disconnect(
-                &mut con,
-                client_protocol(state, Some(&login)),
-                ForwardingRefusal::UnexpectedAnswer.reason(),
-            );
-            admission
-                .commands
-                .entity(connection)
-                .remove::<ServerSideConnection>();
-        }
+        admission.refuse_unexpected_answer(connection);
         return;
     };
     let checked = match (awaiting, forwarding, event.packet()) {
@@ -556,10 +501,7 @@ pub fn handle_custom_query_answer(
     if con.raw.remote_addr != forwarded {
         con.raw.remote_addr = forwarded;
     }
-    admission
-        .commands
-        .entity(connection)
-        .remove::<AwaitingForwarding>();
+    admission.finish_forwarding(connection);
     let profile = GameProfile {
         id: player.id,
         username: player.name,
@@ -572,6 +514,21 @@ fn slow_login_reason() -> Text {
     Text::translate("multiplayer.disconnect.slow_login", Vec::new())
 }
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "builds the disconnect text only for a login that timed out"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "the disconnect of a connection stamps the wall clock of the packet handover"
+    )
+)]
 fn end_slow_logins(
     mut logins: Query<(
         Entity,
@@ -628,7 +585,7 @@ fn finish_awaiting_logins(
     }
 }
 
-pub fn handle_login_acknowledged(
+pub(crate) fn handle_login_acknowledged(
     event: On<Received<ServerboundLoginAcknowledged>>,
     mut query: Query<(&mut ServerSideConnection, &LoginState)>,
     mut commands: Commands,
@@ -646,7 +603,7 @@ pub fn handle_login_acknowledged(
         .insert(ConnectionState::Configuration);
 }
 
-pub fn on_login_accepted(
+pub(crate) fn on_login_accepted(
     trigger: On<Insert<LoginState>>,
     login_state: Query<(&LoginState, &GameProfile)>,
     mut session_counter: ResMut<PlayerSessionCounter>,

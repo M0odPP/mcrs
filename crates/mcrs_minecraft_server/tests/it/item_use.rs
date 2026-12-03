@@ -9,18 +9,19 @@ use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_command_world::WorldCommandsPlugin;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine::bus::PacketPayload;
-use mcrs_minecraft_engine::player_state::PlayerFileState;
-use mcrs_minecraft_engine::{LivingFlags, UsingItem};
+use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_player::{LivingFlags, MovementPrediction, PlayerFileState, UsingItem};
 use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_shared::PacketPayload;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
+use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_physics::{Keys, NoBodies, PlayerInput, PlayerState, Scratch, View};
 use mcrs_minecraft_protocol::packets::table::Decoded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -96,12 +97,12 @@ fn start_item_use_server() -> PlayServer {
     app.insert_resource(CommandLimits(mcrs_command::Limits::default()));
     app.add_plugins((
         WorldClockPlugin,
-        mcrs_minecraft_engine::coordinator::clock::WorldClockHostPlugin,
-        mcrs_minecraft_engine::coordinator::birth_clock::BirthClockPlugin,
+        WorldClockHostPlugin,
+        BirthClockPlugin,
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         WorldCommandsPlugin,
-        VanillaBlocksPlugin,
+        VanillaBlocksPlugin::default(),
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
     ));
@@ -745,7 +746,7 @@ fn assert_predicted_move(
     assert!(
         server
             .world()
-            .get::<mcrs_minecraft_engine::MovementPrediction>(alice_entity)
+            .get::<MovementPrediction>(alice_entity)
             .and_then(|prediction| prediction.last_outcome())
             .is_some_and(|outcome| outcome.setback.is_none()),
         "{message}: MovementPrediction must accept move"

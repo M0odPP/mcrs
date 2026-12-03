@@ -7,9 +7,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_engine::bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine::bus::PacketPayload;
-use mcrs_minecraft_engine::persisted_registry::PersistedSnapshot;
+use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_item::Gate;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -17,21 +15,22 @@ use mcrs_minecraft_engine_item::SlotAccess;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_registries::RegistryNames;
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PersistedSnapshot};
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::CustomName;
-use mcrs_minecraft_item_stack::EnchantmentId;
-use mcrs_minecraft_item_stack::EnchantmentLevel;
-use mcrs_minecraft_item_stack::Enchantments;
-use mcrs_minecraft_item_stack::Equippable;
-use mcrs_minecraft_item_stack::EquippableSlot;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::CustomName;
+use mcrs_minecraft_item_component::EnchantmentId;
+use mcrs_minecraft_item_component::EnchantmentLevel;
+use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_item_component::Equippable;
+use mcrs_minecraft_item_component::EquippableSlot;
+use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
@@ -46,6 +45,7 @@ use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::fixture::STONE;
+use crate::fixture::TABLE;
 use crate::fixture::app;
 use crate::fixture::apply;
 use crate::fixture::dropped;
@@ -54,7 +54,7 @@ use crate::fixture::holders;
 use crate::fixture::saved;
 use crate::fixture::stacks;
 
-const SESSION: PlayerSession = PlayerSession(3);
+pub(crate) const SESSION: PlayerSession = PlayerSession(3);
 pub(crate) const HOTBAR_0: u16 = 36;
 const HOTBAR_1: u16 = 37;
 
@@ -86,7 +86,12 @@ fn claim_of(world: &World, stack: &ItemStack) -> Option<HashedStack> {
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    hash_stack(Some(stack), &names, &mut HashScratch::default()).expect("the stack hashes")
+    hash_stack(
+        Some(stack.as_template()),
+        &names,
+        &mut HashScratch::default(),
+    )
+    .expect("the stack hashes")
 }
 
 pub(crate) struct Packet {
@@ -229,7 +234,7 @@ fn itx_jav_004_a_matching_claim_of_a_stack_with_a_patch_sends_nothing() {
     let world = app.world_mut();
     let player = joined(world);
     let named = ItemStack::new(STONE, Count::new(3).expect("a count above 0"))
-        .set(CustomName(Text::text("Rock")));
+        .set(CustomName(Text::text("Rock")), &*TABLE);
     let named_claim = claim_of(world, &named);
     world.commands().spawn_stack(named).put_at(player, 9);
     world.flush();
@@ -253,6 +258,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
     struct Case {
         name: &'static str,
         game_mode: GameMode,
+        vitals: Option<Vitals>,
         packet: Packet,
         sent: Vec<&'static str>,
         cursor: Vec<(usize, Kind, u8)>,
@@ -261,6 +267,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a stale state id",
             game_mode: GameMode::Survival,
+            vitals: None,
             packet: Packet::pick_up(0, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
             sent: vec!["content state 2"],
             cursor: vec![(0, STONE, 5)],
@@ -268,6 +275,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a wrong claim",
             game_mode: GameMode::Survival,
+            vitals: None,
             packet: Packet::pick_up(1, HOTBAR_0)
                 .claiming(vec![(HOTBAR_0, claim(STONE, 5))], claim(STONE, 4)),
             sent: vec!["slot 36 empty state 2", "cursor 1x5"],
@@ -276,6 +284,15 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a spectator",
             game_mode: GameMode::Spectator,
+            vitals: None,
+            packet: Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
+            sent: vec!["content state 2"],
+            cursor: vec![],
+        },
+        Case {
+            name: "a dead player",
+            game_mode: GameMode::Survival,
+            vitals: Some(Vitals::new(0.0)),
             packet: Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
             sent: vec!["content state 2"],
             cursor: vec![],
@@ -288,6 +305,9 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         world
             .entity_mut(player)
             .insert(PlayerGameMode(case.game_mode));
+        if let Some(vitals) = case.vitals {
+            world.entity_mut(player).insert(vitals);
+        }
 
         click(world, player, case.packet);
         world.run_schedule(FixedUpdate);
@@ -480,7 +500,7 @@ fn inv_slt_003_a_helmet_enters_the_head_slot_by_a_click_and_by_a_quick_move() {
         let world = app.world_mut();
         let player = joined(world);
         let helmet = ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
-            .set(Equippable::new(EquippableSlot::Head));
+            .set(Equippable::new(EquippableSlot::Head), &*TABLE);
         world.commands().spawn_stack(helmet).put_at(player, FROM);
         world.flush();
         world.run_schedule(FixedUpdate);
@@ -558,8 +578,11 @@ fn inv_slt_004_a_locked_armour_stack_leaves_the_head_slot_only_in_creative_mode(
             level: NonZeroU8::MIN,
         };
         let helmet = ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
-            .set(Equippable::new(EquippableSlot::Head))
-            .set(Enchantments::new([enchantment]).expect("one enchantment"));
+            .set(Equippable::new(EquippableSlot::Head), &*TABLE)
+            .set(
+                Enchantments::new([enchantment]).expect("one enchantment"),
+                &*TABLE,
+            );
         world.commands().spawn_stack(helmet).put_at(player, HEAD);
         world.flush();
         world.run_schedule(FixedUpdate);
