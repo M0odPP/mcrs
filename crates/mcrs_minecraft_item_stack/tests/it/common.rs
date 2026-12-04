@@ -203,7 +203,7 @@ const OLDER_RECORDS: [(&str, &str); 5] = [
     ("item_model", "item_model"),
 ];
 
-const HOLDERS: [(&str, &str); 17] = [
+const HOLDERS: [(&str, &str); 20] = [
     ("piercing_weapon_default", "piercing_weapon"),
     ("piercing_weapon_explicit", "piercing_weapon"),
     ("piercing_weapon_full", "piercing_weapon"),
@@ -211,6 +211,9 @@ const HOLDERS: [(&str, &str); 17] = [
     ("consumable_explicit", "consumable"),
     ("consumable_full", "consumable"),
     ("consumable_bare_ids", "consumable"),
+    ("death_protection_default", "death_protection"),
+    ("death_protection_totem", "death_protection"),
+    ("death_protection_single_list", "death_protection"),
     ("blocks_attacks_default", "blocks_attacks"),
     ("blocks_attacks_neg_zero", "blocks_attacks"),
     ("blocks_attacks_explicit", "blocks_attacks"),

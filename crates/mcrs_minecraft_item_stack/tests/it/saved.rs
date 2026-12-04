@@ -116,7 +116,14 @@ impl Names {
             NameTable::EntityTypeTag => &["skeletons"],
             NameTable::DamageType => &["in_fire", "lava"],
             NameTable::DamageTypeTag => &["bypasses_shield"],
-            NameTable::MobEffect => &["speed", "slowness", "haste"],
+            NameTable::MobEffect => &[
+                "speed",
+                "slowness",
+                "haste",
+                "regeneration",
+                "fire_resistance",
+                "absorption",
+            ],
             NameTable::MobEffectTag => &["harmful_effects"],
             NameTable::Potion => &["water"],
             NameTable::TrimMaterial => &["amethyst"],
@@ -759,13 +766,14 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 23] = [
+const PLAIN_KINDS: [(&str, BuiltinKey); 24] = [
     ("max_stack_size", BuiltinKey::MaxStackSize),
     ("max_damage", BuiltinKey::MaxDamage),
     ("damage", BuiltinKey::Damage),
     ("unbreakable", BuiltinKey::Unbreakable),
     ("rarity", BuiltinKey::Rarity),
     ("repair_cost", BuiltinKey::RepairCost),
+    ("minimum_attack_charge", BuiltinKey::MinimumAttackCharge),
     ("attack_animation", BuiltinKey::AttackAnimation),
     ("interact_animation", BuiltinKey::InteractAnimation),
     ("map_id", BuiltinKey::MapId),
@@ -798,8 +806,9 @@ fn plain_kind(kind: &str) -> Option<BuiltinKey> {
         .map(|(_, component)| *component)
 }
 
-const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
+const JSON_ONLY_ERRORS: [(&str, &str); 3] = [
     ("enchantment_glint_override", "1"),
+    ("minimum_attack_charge", "-0.0"),
     (
         "instrument",
         r#"{"sound_event":"minecraft:entity.item.break","use_duration":-0.0,"range":1.0,"description":"x"}"#,
@@ -1153,6 +1162,17 @@ fn hidden_effect_depth_enforces_512_in_saved_form_and_round_trips_mob_effect_tag
         round_tripped, tagged,
         "MobEffectSet::Tag should round-trip through saved NBT"
     );
+
+    for invalid_charge in [-0.0_f32, 1.5, f32::NAN] {
+        assert_eq!(
+            read_saved(
+                &with_component("minimum_attack_charge", NbtTag::Float(invalid_charge)),
+                &Names,
+            ),
+            Err(SavedError::OutOfRange(BuiltinKey::MinimumAttackCharge)),
+            "saved NBT rejects invalid minimum attack charge {invalid_charge:?}"
+        );
+    }
 }
 
 #[test]

@@ -15,6 +15,7 @@ use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::DeathProtection;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::Enchantable;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
@@ -33,6 +34,7 @@ use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::MinimumAttackCharge;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PiercingWeapon;
@@ -128,6 +130,8 @@ impl ComponentHolder<'_> {
             DataComponentType::InteractAnimation => self.get::<InteractAnimation>().is_some(),
             DataComponentType::Weapon => self.get::<Weapon>().is_some(),
             DataComponentType::Enchantable => self.get::<Enchantable>().is_some(),
+            DataComponentType::MinimumAttackCharge => self.get::<MinimumAttackCharge>().is_some(),
+            DataComponentType::DeathProtection => self.get::<DeathProtection>().is_some(),
             _ => false,
         }
     }
@@ -184,6 +188,8 @@ impl ComponentHolder<'_> {
             Builtin::InteractAnimation(value) => self.get() == Some(value),
             Builtin::Weapon(value) => self.get() == Some(value),
             Builtin::Enchantable(value) => self.get() == Some(value),
+            Builtin::MinimumAttackCharge(value) => self.get() == Some(value),
+            Builtin::DeathProtection(value) => self.get() == Some(value),
             _ => false,
         }
     }
