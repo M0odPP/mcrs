@@ -205,6 +205,7 @@ mcrs_minecraft_game_rule = { path = "crates/mcrs_minecraft_game_rule" }
 mcrs_minecraft_block_predicate = { path = "crates/mcrs_minecraft_block_predicate" }
 mcrs_minecraft_particle = { path = "crates/mcrs_minecraft_particle" }
 mcrs_minecraft_enchantment = { path = "crates/mcrs_minecraft_enchantment" }
+mcrs_minecraft_enchantment_effects = { path = "crates/mcrs_minecraft_enchantment_effects" }
 mcrs_minecraft_biome_file = { path = "crates/mcrs_minecraft_biome_file" }
 mcrs_minecraft_profile = { path = "crates/mcrs_minecraft_profile" }
 mcrs_minecraft_text = { path = "crates/mcrs_minecraft_text" }

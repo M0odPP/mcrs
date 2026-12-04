@@ -5411,6 +5411,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_enchantment_effects"
+version = "0.5.8"
+dependencies = [
+ "libm",
+ "mcrs_test_alloc",
+]
+
+[[package]]
 name = "mcrs_minecraft_engine"
 version = "0.5.8"
 dependencies = [
