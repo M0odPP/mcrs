@@ -7,10 +7,11 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::{LogLevel, ScheduleBuildSettings, Schedules, SingleThreadedExecutor};
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_core::{Direction, Look};
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_damage::{DamageSource, HitRecord, Vitals};
+use mcrs_minecraft_engine_damage::{DamagePlugin, Died, RespawnRequest, VitalsTickSet};
 use mcrs_minecraft_engine_item::{
-    ItemCommandsExt, ItemPersistencePlugin, ItemPlugin, ItemSet, Selected, Slots, StackCommandsExt,
+    Dropped, ItemCommandsExt, ItemPersistencePlugin, ItemPlugin, ItemSet, Selected, Slots,
+    StackCommandsExt,
 };
 use mcrs_minecraft_engine_player::{
     Effect, LivingFlags, LoadedClientPlugin, PlayerFileState, PlayerSprinting, PlayerSwingPlugin,
@@ -20,6 +21,7 @@ use mcrs_minecraft_engine_registries::test_item_table;
 use mcrs_minecraft_engine_shared::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, PersistedRegistry, PersistedSnapshot,
 };
+use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
@@ -29,11 +31,13 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item_component::{
-    Consumable, ConsumeEffect, Count, ItemComponent, Kind, UseAnimation,
+    Consumable, ConsumeEffect, Count, ItemComponent, ItemTemplate, Kind, UseAnimation, UseCooldown,
+    UseRemainder,
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_use::CooldownMap;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::packets::table::Row;
 use mcrs_minecraft_protocol::{Encode, VarInt};
@@ -44,9 +48,11 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundPlayerAction, ServerboundSetCarriedItem, ServerboundUseItem,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_vanilla_inventory::{InventoryPersistencePlugin, VanillaInventoryPlugin};
 use mcrs_minecraft_vanilla_item_use::{
-    CarriedSlotChanged, ReleaseUseItem, StartUseItem, VanillaItemUsePlugin,
+    CarriedSlotChanged, ItemUseSet, ReleaseUseItem, StartItemCooldown, StartUseItem,
+    VanillaItemUsePlugin,
 };
 use mcrs_test_alloc::{CountingAllocator, allocations};
 use mcrs_voxel::BlockPos;
@@ -63,6 +69,7 @@ fn setup_app() -> App {
     };
     let registries = test_registries().clone();
     app.init_resource::<PersistedRegistry>()
+        .insert_resource(BirthClock(1))
         .insert_resource(CurrentRegistries::new(registries))
         .insert_resource(test_item_table())
         .insert_resource(bevy_time::TimeUpdateStrategy::FixedTimesteps(1))
@@ -73,12 +80,13 @@ fn setup_app() -> App {
             InventoryPersistencePlugin,
             ItemPlugin::default(),
             VanillaInventoryPlugin,
+            DamagePlugin,
             LoadedClientPlugin,
             PlayerSwingPlugin,
             VanillaItemUsePlugin,
         ));
     app.configure_sets(FixedUpdate, ItemSet.in_set(TickSet::Simulate));
-    app.configure_sets(FixedUpdate, DamageSet::Collect.in_set(TickSet::WorldWrite));
+    app.configure_sets(FixedUpdate, ItemUseSet::Simulate.after(VitalsTickSet));
     app.configure_schedules(ambiguity_settings);
     app.finish();
     app.cleanup();
@@ -97,6 +105,7 @@ fn spawn_player(app: &mut App, id: u64, position_x: f64, mode: GameMode, loaded:
             Transform::from_xyz(position_x, -60.0, 0.5),
             PlayerGameMode(mode),
             Vitals::new(20.0),
+            HitRecord::default(),
             LivingFlags::default(),
             PlayerSprinting(false),
             PlayerFileState::default(),
@@ -135,6 +144,7 @@ fn set_item<T: ItemComponent + Component>(app: &mut App, entity: Entity, value: 
 
 fn step_fixed(app: &mut App, ticks: usize) {
     for _ in 0..ticks {
+        app.world_mut().resource_mut::<BirthClock>().0 += 1;
         app.world_mut().run_schedule(FixedUpdate);
         app.world_mut().run_schedule(FixedPostUpdate);
     }
@@ -908,5 +918,326 @@ fn infinite_effect_duration_and_normalized_id_rules_apply() {
             .duration,
         -1,
         "finite duration (100) must preserve existing infinite (-1) duration"
+    );
+}
+
+fn send_message<M: bevy_ecs::message::Message>(app: &mut App, message: M) {
+    app.world_mut().write_message(message);
+}
+
+fn use_main_once(app: &mut App, player: Entity) {
+    send_message(
+        app,
+        StartUseItem {
+            player,
+            hand: Hand::Main,
+            sequence: VarInt(0),
+        },
+    );
+    step_fixed(app, 1);
+}
+
+fn stack_count(app: &App, stack: Entity) -> u8 {
+    app.world().get::<Count>(stack).unwrap().get()
+}
+
+fn slot_stack(app: &App, player: Entity, slot: u16) -> Option<Entity> {
+    app.world()
+        .get::<Slots>(player)
+        .unwrap()
+        .get(usize::from(slot))
+}
+
+fn put_instant(app: &mut App, player: Entity, slot: u16, item: Item, count: u8) -> Entity {
+    let entity = put(app, player, slot, item, count);
+    set_item(
+        app,
+        entity,
+        Consumable {
+            consume_seconds: 0.0,
+            ..Default::default()
+        },
+    );
+    entity
+}
+
+fn has_active_cooldown(app: &App, player: Entity) -> bool {
+    let tick = app.world().resource::<BirthClock>().0;
+    app.world()
+        .get::<CooldownMap>(player)
+        .is_some_and(|map| map.iter_active(tick).next().is_some())
+}
+
+#[test]
+fn use_cooldown_blocks_repeat_and_emits_packet() {
+    let mut app = setup_app();
+    let alice = spawn_player(&mut app, 10, 0.5, GameMode::Survival, true);
+    app.world_mut()
+        .get_mut::<PlayerFileState>(alice)
+        .unwrap()
+        .food_level = 10;
+    let group = ResourceLocation::read("minecraft:shared_snack")
+        .unwrap()
+        .to_buf();
+    let first = put_instant(&mut app, alice, 0, Item::GoldenApple, 3);
+    set_item(
+        &mut app,
+        first,
+        UseCooldown::new(1.0).with_cooldown_group(group.clone()),
+    );
+    let second = put_instant(&mut app, alice, 1, Item::Apple, 2);
+    set_item(
+        &mut app,
+        second,
+        UseCooldown::new(0.5).with_cooldown_group(group.clone()),
+    );
+    let _ = drain_packets(&mut app);
+
+    use_main_once(&mut app, alice);
+    let cooldown_packets = drain_packets(&mut app);
+    assert!(
+        cooldown_packets.iter().any(|packet| matches!(
+            &packet.data,
+            PacketPayload::Cooldown(cooldown)
+                if cooldown.cooldown_group == group && cooldown.duration == VarInt(20)
+        )),
+        "consumable completion must emit ClientboundCooldown with 20 ticks for shared group"
+    );
+    use_main_once(&mut app, alice);
+    app.world_mut().entity_mut(alice).insert(Selected(1));
+    use_main_once(&mut app, alice);
+    assert_eq!(
+        stack_count(&app, first),
+        2,
+        "cooldown must block repeat consumption of first item"
+    );
+    assert_eq!(
+        stack_count(&app, second),
+        2,
+        "shared cooldown group must block second item while active"
+    );
+    step_fixed(&mut app, 20);
+    use_main_once(&mut app, alice);
+    assert_eq!(
+        stack_count(&app, second),
+        1,
+        "second item must become usable after 20-tick cooldown expires"
+    );
+}
+
+#[test]
+fn death_and_respawn_clear_active_cooldowns_and_use() {
+    let mut app = setup_app();
+    let alice = spawn_player(&mut app, 10, 0.5, GameMode::Survival, true);
+    let group = ResourceLocation::read("minecraft:shared_snack")
+        .unwrap()
+        .to_buf();
+    let request = StartItemCooldown {
+        player: alice,
+        cooldown_group: group.clone(),
+        duration_ticks: 40,
+    };
+    send_message(&mut app, request.clone());
+    step_fixed(&mut app, 1);
+    assert!(
+        has_active_cooldown(&app, alice),
+        "StartItemCooldown message must activate player cooldown entry"
+    );
+    let _ = put(&mut app, alice, 0, Item::Shield, 1);
+    use_main_once(&mut app, alice);
+    let _ = drain_packets(&mut app);
+    send_message(
+        &mut app,
+        Died {
+            target: alice,
+            position: Default::default(),
+            source: DamageSource::of(0),
+        },
+    );
+    step_fixed(&mut app, 1);
+    assert!(
+        !has_active_cooldown(&app, alice),
+        "player death must clear all active cooldown entries"
+    );
+    assert!(
+        app.world().get::<UsingItem>(alice).is_none(),
+        "player death must cancel active item use"
+    );
+    assert!(
+        drain_packets(&mut app).iter().any(|packet| matches!(
+            &packet.data,
+            PacketPayload::Cooldown(cooldown)
+                if cooldown.cooldown_group == group && cooldown.duration == VarInt(0)
+        )),
+        "player death must emit zero-duration cooldown packet to clear client overlay"
+    );
+
+    let inactive_clear = StartItemCooldown {
+        player: alice,
+        cooldown_group: group.clone(),
+        duration_ticks: 0,
+    };
+    send_message(&mut app, inactive_clear);
+    step_fixed(&mut app, 1);
+    assert!(
+        drain_packets(&mut app).is_empty(),
+        "zero duration cooldown on inactive group must emit no packet"
+    );
+
+    app.world_mut().entity_mut(alice).insert(Vitals::new(0.0));
+    send_message(&mut app, request.clone());
+    step_fixed(&mut app, 1);
+    assert!(
+        !has_active_cooldown(&app, alice) && drain_packets(&mut app).is_empty(),
+        "dead player must ignore start item cooldown requests"
+    );
+    app.world_mut().entity_mut(alice).insert(Vitals::new(20.0));
+
+    send_message(&mut app, request);
+    step_fixed(&mut app, 1);
+    send_message(
+        &mut app,
+        RespawnRequest {
+            player: alice,
+            dimension: Entity::PLACEHOLDER,
+            transform: Default::default(),
+        },
+    );
+    step_fixed(&mut app, 1);
+    assert!(
+        !has_active_cooldown(&app, alice),
+        "player respawn request must clear active cooldown entries"
+    );
+}
+
+#[test]
+fn use_remainder_handles_survival_replace_merge_and_overflow_drop() {
+    let mut app = setup_app();
+    let alice = spawn_player(&mut app, 11, 2.5, GameMode::Survival, true);
+    let glass = Kind(Item::GlassBottle.id().number());
+    let bottle = ItemTemplate::new(glass, Count::new(1).unwrap());
+    for slot in [0, OFF_HAND] {
+        let item = put_instant(&mut app, alice, slot, Item::Potion, 1);
+        set_item(&mut app, item, UseRemainder(bottle.clone()));
+    }
+    use_main_once(&mut app, alice);
+    let slot_zero = slot_stack(&app, alice, 0).unwrap();
+    assert_eq!(
+        app.world().get::<Kind>(slot_zero).copied(),
+        Some(glass),
+        "last mainhand potion must be replaced in place by glass bottle"
+    );
+    send_message(
+        &mut app,
+        StartUseItem {
+            player: alice,
+            hand: Hand::Off,
+            sequence: VarInt(0),
+        },
+    );
+    step_fixed(&mut app, 1);
+    let off_hand = slot_stack(&app, alice, OFF_HAND).unwrap();
+    assert_eq!(
+        app.world().get::<Kind>(off_hand).copied(),
+        Some(glass),
+        "last offhand potion must be replaced in place by glass bottle"
+    );
+
+    let stacked = put_instant(&mut app, alice, 2, Item::HoneyBottle, 4);
+    set_item(&mut app, stacked, UseRemainder(bottle.clone()));
+    app.world_mut().entity_mut(alice).insert(Selected(2));
+    use_main_once(&mut app, alice);
+    assert_eq!(
+        stack_count(&app, stacked),
+        3,
+        "stacked consumable must decrement count from 4 to 3"
+    );
+    assert_eq!(
+        stack_count(&app, off_hand),
+        2,
+        "remainder glass bottle must merge into matching offhand stack first"
+    );
+
+    let _ = put(&mut app, alice, OFF_HAND, Item::Stick, 1);
+    use_main_once(&mut app, alice);
+    assert_eq!(
+        stack_count(&app, stacked),
+        2,
+        "stacked consumable must decrement count from 3 to 2"
+    );
+    assert_eq!(
+        stack_count(&app, slot_zero),
+        2,
+        "remainder glass bottle must merge into matching main inventory stack"
+    );
+
+    for slot in 0..36 {
+        if slot != 2 {
+            let _ = put(&mut app, alice, slot, Item::Stick, 1);
+        }
+    }
+    use_main_once(&mut app, alice);
+    assert_eq!(
+        stack_count(&app, stacked),
+        1,
+        "stacked consumable must decrement count from 2 to 1 when inventory is full"
+    );
+    let dropped_count = app
+        .world_mut()
+        .query::<(&Kind, &Dropped)>()
+        .iter(app.world())
+        .filter(|(kind, entry)| **kind == glass && (entry.pos.x - 2.5).abs() < 1e-6)
+        .count();
+    assert_eq!(
+        dropped_count, 1,
+        "overflow remainder must drop at player position when inventory is full"
+    );
+    assert!(
+        (36..40).all(|armor| slot_stack(&app, alice, armor).is_none()),
+        "remainder insertion must never occupy empty armor slots"
+    );
+}
+
+#[test]
+fn use_remainder_handles_creative_and_multi_slot_fill() {
+    let mut app = setup_app();
+    let glass = Kind(Item::GlassBottle.id().number());
+    let bottle = ItemTemplate::new(glass, Count::new(1).unwrap());
+    let creative = spawn_player(&mut app, 12, 5.5, GameMode::Creative, true);
+    let creative_potion = put_instant(&mut app, creative, 0, Item::Potion, 1);
+    set_item(&mut app, creative_potion, UseRemainder(bottle));
+    use_main_once(&mut app, creative);
+    let creative_slot = slot_stack(&app, creative, 0).unwrap();
+    assert_eq!(
+        creative_slot, creative_potion,
+        "creative mode must keep original potion stack entity unchanged"
+    );
+    assert_eq!(
+        stack_count(&app, creative_slot),
+        1,
+        "creative mode must preserve potion stack count without giving remainder"
+    );
+
+    let bob = spawn_player(&mut app, 13, 8.5, GameMode::Survival, true);
+    let water_bucket = Kind(Item::WaterBucket.id().number());
+    let multi_stack = put_instant(&mut app, bob, 1, Item::HoneyBottle, 2);
+    let two_buckets = ItemTemplate::new(water_bucket, Count::new(2).unwrap());
+    set_item(&mut app, multi_stack, UseRemainder(two_buckets));
+    app.world_mut().entity_mut(bob).insert(Selected(1));
+    use_main_once(&mut app, bob);
+    let bucket_slots = (0..36)
+        .filter_map(|slot| slot_stack(&app, bob, slot))
+        .filter(|entity| app.world().get::<Kind>(*entity).copied() == Some(water_bucket))
+        .count();
+    let dropped_buckets = app
+        .world_mut()
+        .query::<(&Kind, &Dropped)>()
+        .iter(app.world())
+        .filter(|(kind, _)| **kind == water_bucket)
+        .count();
+    assert_eq!(
+        (bucket_slots, dropped_buckets),
+        (2, 0),
+        "unstackable multi count remainder must fill multiple empty slots without dropping"
     );
 }

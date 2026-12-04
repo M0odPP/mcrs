@@ -8452,6 +8452,7 @@ dependencies = [
  "mcrs_test_alloc",
  "mcrs_voxel",
  "smallvec",
+ "tracing",
 ]
 
 [[package]]
