@@ -10,5 +10,6 @@ mod knock_back;
 mod player_attack_plugin;
 
 pub use attack_amount::attack_amount;
+pub use attack_packet::{AttackCandidate, PendingAttacks, has_pending_attacks};
 pub use in_attack_reach::in_attack_reach;
-pub use player_attack_plugin::PlayerAttackPlugin;
+pub use player_attack_plugin::{AttackReportSet, AttackSet, PlayerAttackPlugin};

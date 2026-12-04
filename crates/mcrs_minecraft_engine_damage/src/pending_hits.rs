@@ -27,6 +27,10 @@ impl PendingHits {
         self.requests.retain(keep);
     }
 
+    pub fn retain_mut(&mut self, keep: impl FnMut(&mut DamageRequest) -> bool) {
+        self.requests.retain_mut(keep);
+    }
+
     #[must_use]
     pub fn len(&self) -> usize {
         self.requests.len()
@@ -38,6 +42,7 @@ impl PendingHits {
     }
 }
 
-pub(crate) fn has_pending_hits(pending: Res<PendingHits>) -> bool {
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+pub fn has_pending_hits(pending: Res<PendingHits>) -> bool {
     !pending.is_empty()
 }
