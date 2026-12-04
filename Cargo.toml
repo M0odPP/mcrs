@@ -255,6 +255,7 @@ mcrs_minecraft_vanilla_item_use = { path = "crates/mcrs_minecraft_vanilla_item_u
 mcrs_minecraft_vanilla_weather = { path = "crates/mcrs_minecraft_vanilla_weather" }
 mcrs_minecraft_vanilla_containers = { path = "crates/mcrs_minecraft_vanilla_containers" }
 mcrs_minecraft_vanilla_loot = { path = "crates/mcrs_minecraft_vanilla_loot" }
+mcrs_minecraft_vanilla_simulation = { path = "crates/mcrs_minecraft_vanilla_simulation" }
 mcrs_minecraft_player_holders = { path = "crates/mcrs_minecraft_player_holders" }
 mcrs_minecraft_inventory_server = { path = "crates/mcrs_minecraft_inventory_server" }
 mcrs_minecraft_inventory_transaction = { path = "crates/mcrs_minecraft_inventory_transaction" }
