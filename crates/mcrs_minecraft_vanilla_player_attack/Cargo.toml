@@ -15,6 +15,7 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam.workspace = true
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_combat_rules.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
@@ -37,3 +38,7 @@ mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_pose.workspace = true

@@ -14,13 +14,12 @@ mod tick_vitals;
 mod vitals_work;
 
 pub use crowd_count::CrowdCount;
-pub use damage_plugin::DamagePlugin;
-pub use damage_plugin::VitalsTickSet;
+pub use damage_plugin::{DamagePlugin, VitalsTickSet};
 pub use damage_request::DamageRequest;
 pub use damage_set::DamageSet;
 pub use damage_type_ids::DamageTypeIds;
 pub use damaged::Damaged;
-pub use died::Died;
+pub use died::{DeathIntercepted, DeathSave, Died, PendingDeathSaves};
 pub use melee_attack_hit::MeleeAttackHit;
-pub use pending_hits::PendingHits;
+pub use pending_hits::{PendingHits, has_pending_hits};
 pub use respawn_request::RespawnRequest;

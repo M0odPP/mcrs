@@ -117,6 +117,11 @@ impl<R> Tags<R> {
         self.table.contains(tag.index(), id.index())
     }
 
+    #[must_use]
+    pub fn contains_raw(&self, tag: u16, id: u32) -> bool {
+        usize::try_from(id).is_ok_and(|index| self.table.contains(usize::from(tag), index))
+    }
+
     pub fn members(&self, tag: TagId<R>) -> impl Iterator<Item = Id<R>> + '_ {
         let entries = self.table.entries;
         self.table

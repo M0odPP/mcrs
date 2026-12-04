@@ -7,5 +7,7 @@ pub(crate) fn ignores_attacks(
     mode: &PlayerGameMode,
     vitals: Option<&Vitals>,
 ) -> bool {
-    unloaded || mode.0 == GameMode::Spectator || vitals.is_some_and(|vitals| !vitals.is_alive())
+    unloaded
+        || mode.0 == GameMode::Spectator
+        || vitals.is_some_and(|vitals| !vitals.has_health() || !vitals.is_alive())
 }

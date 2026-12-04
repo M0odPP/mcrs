@@ -534,3 +534,33 @@ fn a_replacing_feature_pack_tag_holds_only_its_own_members() {
         Some(file.values)
     );
 }
+
+#[test]
+fn contains_raw_matches_typed_membership_and_rejects_out_of_bounds() {
+    let packs = block_tags(&[("t:solid", r#"{"values":["stone"]}"#)]);
+    let (registries, diagnostics) = packs.load(declarations()).unwrap();
+    assert!(
+        diagnostics.is_empty(),
+        "loading valid block tag produces zero diagnostics"
+    );
+    let tags = registries.tags::<Block>().unwrap();
+    let solid = tags.id(&TagKeyBuf::from_location(rl("t:solid"))).unwrap();
+    let stone = get::<Block>(&registries, "stone");
+    let dirt = get::<Block>(&registries, "dirt");
+    assert!(
+        tags.contains_raw(solid.number(), u32::from(stone.number())),
+        "stone belongs to the raw solid block tag"
+    );
+    assert!(
+        !tags.contains_raw(solid.number(), u32::from(dirt.number())),
+        "dirt does not belong to the raw solid block tag"
+    );
+    assert!(
+        !tags.contains_raw(u16::MAX, u32::from(stone.number())),
+        "out of bounds raw tag index returns false"
+    );
+    assert!(
+        !tags.contains_raw(solid.number(), u32::MAX),
+        "out of bounds raw entry identifier returns false"
+    );
+}

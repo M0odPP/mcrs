@@ -2,28 +2,23 @@ use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
 use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::DamageSet;
-use crate::DamageTypeIds;
-use crate::Damaged;
-use crate::Died;
-use crate::MeleeAttackHit;
-use crate::PendingHits;
-use crate::RespawnRequest;
-use crate::apply_hits::ApplyOrder;
-use crate::apply_hits::apply_hits;
+use crate::apply_hits::{ApplyOrder, apply_hits};
 use crate::bake_damage_types::bake_damage_types;
+use crate::died::has_pending_death_saves;
 use crate::pending_hits::has_pending_hits;
 use crate::tick_vitals::tick_vitals;
-use crate::vitals_work::VitalsWork;
-use crate::vitals_work::has_vitals_work;
-use crate::vitals_work::track_inserted_vitals;
+use crate::vitals_work::{VitalsWork, has_vitals_work, track_inserted_vitals};
+use crate::{
+    DamageSet, DamageTypeIds, Damaged, DeathIntercepted, Died, MeleeAttackHit, PendingDeathSaves,
+    PendingHits, RespawnRequest,
+};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct VitalsTickSet;
@@ -34,11 +29,13 @@ pub struct DamagePlugin;
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PendingHits>();
+        app.init_resource::<PendingDeathSaves>();
         app.init_resource::<DamageTypeRules>();
         app.init_resource::<DamageTypeIds>();
         app.init_resource::<VitalsWork>();
         app.add_observer(track_inserted_vitals);
         app.add_message::<Damaged>();
+        app.add_message::<DeathIntercepted>();
         app.add_message::<Died>();
         app.add_message::<MeleeAttackHit>();
         app.add_message::<RespawnRequest>();
@@ -81,11 +78,11 @@ impl Plugin for DamagePlugin {
                     .before(MotionPass),
                 apply_hits
                     .with_input(ApplyOrder::Queue)
-                    .run_if(has_pending_hits)
+                    .run_if(has_pending_hits.or_else(has_pending_death_saves))
                     .in_set(DamageSet::PacketApply),
                 apply_hits
                     .with_input(ApplyOrder::Target)
-                    .run_if(has_pending_hits)
+                    .run_if(has_pending_hits.or_else(has_pending_death_saves))
                     .in_set(DamageSet::Apply),
             ),
         );

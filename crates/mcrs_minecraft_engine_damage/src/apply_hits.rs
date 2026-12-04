@@ -7,26 +7,17 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
-use mcrs_minecraft_damage::DamageTypeRules;
-use mcrs_minecraft_damage::Defence;
-use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::HurtRules;
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_entity_motion::GridSlot;
-use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_entity_motion::StepOutcome;
+use mcrs_minecraft_damage::{
+    DamageTags, DamageTypeRules, Defence, HitOutcome, HitRecord, HurtRules, Vitals,
+};
+use mcrs_minecraft_engine_entity_motion::{GridSlot, MotionState, StepOutcome};
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_physics::GridRow;
 
-use crate::DamageRequest;
-use crate::Damaged;
-use crate::Died;
-use crate::PendingHits;
 use crate::vitals_work::VitalsWork;
+use crate::{DamageRequest, Damaged, DeathIntercepted, Died, PendingDeathSaves, PendingHits};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct HitOrder {
@@ -79,9 +70,11 @@ pub(crate) struct ApplyScratch {
     dead: Vec<GridRow>,
 }
 
-pub(crate) struct Reports<'a, 'd, 'e> {
+pub(crate) struct Reports<'a, 'd, 'i, 'e> {
     damaged: MessageWriter<'d, Damaged>,
+    death_intercepted: MessageWriter<'i, DeathIntercepted>,
     died: MessageWriter<'e, Died>,
+    death_saves: Option<&'a mut PendingDeathSaves>,
     work: &'a mut VitalsWork,
 }
 
@@ -92,14 +85,22 @@ pub(crate) struct Reports<'a, 'd, 'e> {
 pub(crate) fn apply_hits(
     InMut(apply_order): InMut<ApplyOrder>,
     mut pending: ResMut<PendingHits>,
+    mut death_saves: ResMut<PendingDeathSaves>,
     types: Res<DamageTypeRules>,
     clock: Option<Res<BirthClock>>,
     mut targets: Targets,
     damaged: MessageWriter<Damaged>,
+    death_intercepted: MessageWriter<DeathIntercepted>,
     died: MessageWriter<Died>,
     mut work: ResMut<VitalsWork>,
     mut scratch: Local<ApplyScratch>,
 ) {
+    if pending.requests.is_empty() {
+        if !death_saves.is_empty() {
+            death_saves.clear();
+        }
+        return;
+    }
     let tick = clock.map(|clock| clock.0);
     let ApplyScratch { order, dead } = &mut *scratch;
     order.clear();
@@ -125,7 +126,9 @@ pub(crate) fn apply_hits(
     }
     let mut reports = Reports {
         damaged,
+        death_intercepted,
         died,
+        death_saves: (!death_saves.is_empty()).then(|| &mut *death_saves),
         work: &mut work,
     };
     for group in order.chunk_by(|left, right| left.target == right.target) {
@@ -142,17 +145,20 @@ pub(crate) fn apply_hits(
     let work = &mut reports.work.0;
     work.sort_unstable();
     work.dedup();
+    if let Some(death_saves) = reports.death_saves {
+        death_saves.clear();
+    }
     pending.requests.clear();
 }
 
 fn apply_group(
     group: &[HitOrder],
     requests: &[DamageRequest],
-    types: &DamageTypeRules,
+    types: &Res<DamageTypeRules>,
     tick: Option<u64>,
     mut targets: Targets<'_, '_>,
     dead: &mut Vec<GridRow>,
-    reports: &mut Reports<'_, '_, '_>,
+    reports: &mut Reports<'_, '_, '_, '_>,
 ) {
     let crowd_row = group
         .iter()
@@ -175,7 +181,7 @@ fn apply_group(
         };
         let mut next_vitals = *vitals;
         let mut next_record = *record;
-        let report = mcrs_minecraft_damage::hurt(
+        let mut report = mcrs_minecraft_damage::hurt(
             &mut next_vitals,
             &mut next_record,
             &defence.copied().unwrap_or_default(),
@@ -184,12 +190,32 @@ fn apply_group(
             request.hit,
             request.tick,
         );
+        let source = request.hit.source;
+        if report.died
+            && let Some(death_saves) = reports.death_saves.as_deref_mut()
+            && !types
+                .tags(source.damage_type)
+                .contains(DamageTags::BYPASSES_INVULNERABILITY)
+            && let Some(save) = death_saves.consume(request.target)
+        {
+            let intercepted_report = report;
+            next_vitals.health = save.survival_health;
+            next_vitals.death_time = None;
+            if let Some(absorption) = save.absorption_after_save {
+                next_vitals.absorption = absorption;
+            }
+            report.died = false;
+            reports.death_intercepted.write(DeathIntercepted {
+                target: request.target,
+                source,
+                report: intercepted_report,
+            });
+        }
         vitals.set_if_neq(next_vitals);
         record.set_if_neq(next_record);
         if report.outcome == HitOutcome::Rejected {
             continue;
         }
-        let source = request.hit.source;
         reports.damaged.write(Damaged {
             target: request.target,
             source,
