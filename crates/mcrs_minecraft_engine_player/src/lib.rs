@@ -75,7 +75,7 @@ pub use player_order::{
 };
 pub use player_signal::PlayerSignal;
 pub use player_sprinting::PlayerSprinting;
-pub use player_state::{Effect, EffectData, PlayerFileState};
+pub use player_state::{Effect, EffectData, Ints, PlayerFileState, Respawn};
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;
 pub use publish_player_tiles::HiddenPlayer;
