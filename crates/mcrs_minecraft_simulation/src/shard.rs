@@ -6,7 +6,7 @@ use crate::output::ChainLedger;
 use crate::policy::CollectScratch;
 use crate::precipitation::PrecipitationHit;
 use crate::scalar::{GameTick, ShardId};
-use crate::sequence::SequenceClock;
+use crate::sequence::{SequenceClock, SubTick};
 use crate::tick_queue::{Collected, Kinds, TickQueue};
 use crate::tile_task::TileTask;
 use core::ops::Range;
@@ -52,6 +52,16 @@ impl<K: Kinds> BlockShard<K> {
 
     pub fn fluid_ticks_mut(&mut self) -> &mut TickQueue<K::Fluid> {
         &mut self.fluid_ticks
+    }
+
+    #[must_use]
+    pub fn events(&self) -> &EventQueue<K::Block> {
+        &self.events
+    }
+
+    #[must_use]
+    pub fn stamp(&mut self, now: GameTick) -> SubTick {
+        self.clock.stamp(now)
     }
 }
 
