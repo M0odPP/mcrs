@@ -1,0 +1,46 @@
+[package]
+name = "mcrs_minecraft_vanilla_experience"
+description = "Vanilla experience orbs, attraction, merging, pickup, and player progression sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+glam.workspace = true
+mcrs_engine_muxer.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_replication.workspace = true
+mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_vitals.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_experience = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_physics = { workspace = true, features = ["testing"] }
+mcrs_minecraft_vanilla_hunger.workspace = true
+mcrs_minecraft_vanilla_item_entity.workspace = true

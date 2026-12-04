@@ -227,6 +227,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_durability`: Vanilla item durability wear and breakage in dimension worlds for block breaks, melee hits, hurt armour and extra uses
 - `mcrs_minecraft_vanilla_env_damage`: Vanilla environmental damage plugin for fall, suffocation, contact, void, and world border.
 - `mcrs_minecraft_vanilla_equipment`: Vanilla player equipment synchronization, equip sounds, hand-swap suppression, and armour use in dimension worlds
+- `mcrs_minecraft_vanilla_experience`: Vanilla experience orbs, attraction, merging, pickup, and player progression sync
 - `mcrs_minecraft_vanilla_explosions`: Vanilla explosion blast raycast, entity impact, block destruction, and packet plugin
 - `mcrs_minecraft_vanilla_falling_block`: The vanilla falling block: a requested fall moves with the motion pass and lands as a block or an item
 - `mcrs_minecraft_vanilla_hunger`: Server hunger plugin wiring exhaustion sources, natural and peaceful regeneration, starvation damage requests, and spectator chunk gating
