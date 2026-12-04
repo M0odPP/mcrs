@@ -73,6 +73,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_dimension`: The dimension and dimension type registry values
 - `mcrs_minecraft_dimension_environment`: Dimension types and the environment attribute layers of a dimension
 
+## enchantment
+
+- `mcrs_minecraft_enchantment`: The enchantment file and the keys of the enchantment registries
+- `mcrs_minecraft_enchantment_effects`: Pure no_std enchantment effect definitions, value effect chains, and slot-based effect dispatch
+
 ## engine
 
 - `mcrs_engine_cell`: Worlds that tick in lockstep: owned input in, owned output out, each world placed inline or on a thread of its own
@@ -280,7 +285,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes
 - `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value and its keys
 - `mcrs_minecraft_durability`: Pure item durability math, unbreaking rolls, armour bypass and slot break events without Bevy
-- `mcrs_minecraft_enchantment`: The enchantment file and the keys of the enchantment registries
 - `mcrs_minecraft_env_damage`: Pure no_std environmental damage rules for fall, fire, air, freeze, suffocation, contact, void, and world border.
 - `mcrs_minecraft_environment`: Environment attributes, timelines and world clocks
 - `mcrs_minecraft_equipment`: Pure equipment slot mapping, snapshot comparison, and hand-swap suppression rules for replicated players

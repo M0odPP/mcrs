@@ -1,0 +1,2449 @@
+{
+  "version": {
+    "name": "26.4 Snapshot 7",
+    "protocol": 1073742169
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Normal",
+            "Set minecraft:overworld to time marker minecraft:midnight",
+            "Game rule spawn_mobs is now set to false",
+            "Game rule natural_health_regeneration is now set to false",
+            "Game rule mob_drops is now set to false",
+            "No entity was found"
+          ]
+        }
+      },
+      "inventory": [],
+      "equipment": [],
+      "entity_data": [],
+      "health": [],
+      "damage_events": []
+    },
+    {
+      "id": "join_alice",
+      "observed": "joined",
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "set_held_slot",
+          "slot": 0
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_content",
+          "container": 0,
+          "state_id": 1,
+          "slots": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "carried": null
+        }
+      ],
+      "equipment": [],
+      "entity_data": [
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 16,
+              "kind": "byte",
+              "value": 127
+            }
+          ]
+        }
+      ],
+      "health": [
+        {
+          "client": "enchalice",
+          "health": 20.0,
+          "food": 20,
+          "saturation": 5.0
+        }
+      ],
+      "damage_events": []
+    },
+    {
+      "id": "setup_arena",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player enchalice",
+            "Teleported enchalice to 0.500000, -60.000000, 0.500000",
+            "Successfully filled 121 block(s)",
+            "No blocks were filled",
+            "The game is frozen"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        }
+      ],
+      "equipment": [],
+      "entity_data": [],
+      "health": [],
+      "damage_events": []
+    },
+    {
+      "id": "sync_alice",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "equipment": [],
+      "entity_data": [],
+      "health": [],
+      "damage_events": []
+    },
+    {
+      "id": "attr_efficiency",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "enchalice has made the advancement [Isn't It Iron Pick?]",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "The value of attribute Mining Efficiency for entity enchalice is 0.0",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "The value of attribute Mining Efficiency for entity enchalice is 2.0",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "The value of attribute Mining Efficiency for entity enchalice is 10.0",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "The value of attribute Mining Efficiency for entity enchalice is 26.0",
+            "enchalice has the following entity data: {id: \"minecraft:mining_efficiency\", base: 0.0d}",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "The value of attribute Mining Efficiency for entity enchalice is 0.0",
+            "Replaced 1 slot(s) on enchalice with [Air]"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 8,
+          "slot": 45,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 9,
+          "slot": 45,
+          "stack": null
+        }
+      ],
+      "equipment": [],
+      "entity_data": [],
+      "health": [],
+      "damage_events": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "attr_slots_and_wrong_slot",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "enchalice has made the advancement [Suit Up]",
+            "Replaced 1 slot(s) on enchalice with [Iron Helmet]",
+            "Replaced 1 slot(s) on enchalice with [Iron Chestplate]",
+            "Replaced 1 slot(s) on enchalice with [Iron Leggings]",
+            "Replaced 1 slot(s) on enchalice with [Iron Boots]",
+            "Replaced 1 slot(s) on enchalice with [Diamond Sword]",
+            "The value of attribute Submerged Mining Speed for entity enchalice is 1.0",
+            "The value of attribute Oxygen Bonus for entity enchalice is 3.0",
+            "The value of attribute Explosion Knockback Resistance for entity enchalice is 0.6000000238418579",
+            "The value of attribute Sneaking Speed for entity enchalice is 0.7500000178813935",
+            "The value of attribute Water Movement Efficiency for entity enchalice is 1.0",
+            "The value of attribute Sweeping Damage Ratio for entity enchalice is 0.75",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Iron Helmet]",
+            "The value of attribute Submerged Mining Speed for entity enchalice is 0.2",
+            "Replaced 1 slot(s) on enchalice with [Air]"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 10,
+          "slot": 5,
+          "stack": {
+            "item": "minecraft:iron_helmet",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 11,
+          "slot": 6,
+          "stack": {
+            "item": "minecraft:iron_chestplate",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 12,
+          "slot": 7,
+          "stack": {
+            "item": "minecraft:iron_leggings",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 13,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:iron_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 14,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 15,
+          "slot": 5,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 16,
+          "slot": 6,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 17,
+          "slot": 7,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 18,
+          "slot": 8,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 19,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_helmet",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 20,
+          "slot": 36,
+          "stack": null
+        }
+      ],
+      "equipment": [],
+      "entity_data": [],
+      "health": [],
+      "damage_events": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "mine_efficiency_and_silk",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Changed the block at 0, -60, 2",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "Test passed",
+            "Replaced 1 slot(s) on enchalice with [Iron Pickaxe]",
+            "Test passed",
+            "Sandstone has the following entity data: {count: 1, id: \"minecraft:sandstone\"}",
+            "enchalice has the following entity data: {components: {\"minecraft:enchantments\": {\"minecraft:efficiency\": 5}, \"minecraft:damage\": 1}, count: 1, id: \"minecraft:iron_pickaxe\"}",
+            "Killed Sandstone",
+            "Changed the block at 0, -60, 2",
+            "Replaced 1 slot(s) on enchalice with [Diamond Hoe]",
+            "Test failed",
+            "Experience Orb has the following entity data: 1s",
+            "Killed Experience Orb",
+            "Changed the block at 0, -60, 2",
+            "Replaced 1 slot(s) on enchalice with [Diamond Hoe]",
+            "Sculk has the following entity data: {count: 1, id: \"minecraft:sculk\"}",
+            "Test failed",
+            "Killed Sculk",
+            "Changed the block at 0, -58, 2",
+            "Changed the block at 0, -59, 2",
+            "Replaced 1 slot(s) on enchalice with [Diamond Pickaxe]",
+            "Weeping Vines has the following entity data: {count: 1, id: \"minecraft:weeping_vines\"}",
+            "Changed the block at 0, -58, 2",
+            "Killed Weeping Vines"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 21,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 22,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 23,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 24,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_hoe",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 25,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_hoe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 26,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_hoe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 27,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_hoe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 28,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_pickaxe",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "equipment": [],
+      "entity_data": [
+        {
+          "client": "enchalice",
+          "subject": "minecraft:item",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "slot",
+              "value": {
+                "item": "minecraft:sandstone",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:item",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "slot",
+              "value": {
+                "item": "minecraft:sandstone",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:experience_orb",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "var_int",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:experience_orb",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "var_int",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:item",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "slot",
+              "value": {
+                "item": "minecraft:sculk",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:item",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "slot",
+              "value": {
+                "item": "minecraft:sculk",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:item",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "slot",
+              "value": {
+                "item": "minecraft:weeping_vines",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:item",
+          "entries": [
+            {
+              "index": 8,
+              "kind": "slot",
+              "value": {
+                "item": "minecraft:weeping_vines",
+                "count": 1
+              }
+            }
+          ]
+        }
+      ],
+      "health": [],
+      "damage_events": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "combat_damage_knockback_post_attack",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Replaced 1 slot(s) on enchalice with [Wooden Sword]",
+            "Summoned new Pig",
+            "Pig has the following entity data: 6.0f",
+            "Pig has the following entity data: [0.0d, 0.4d, 0.4000000059604645d]",
+            "Killed Pig",
+            "Replaced 1 slot(s) on enchalice with [Wooden Sword]",
+            "Summoned new Pig",
+            "Pig has the following entity data: 3.0f",
+            "Pig has the following entity data: 159s",
+            "Pig has the following entity data: [0.0d, 0.4d, 1.2000000029802322d]",
+            "Killed Pig",
+            "Replaced 1 slot(s) on enchalice with [Wooden Sword]",
+            "Summoned new Zombie",
+            "Zombie has the following entity data: 8.684f",
+            "enchalice has made the advancement [Monster Hunter]",
+            "Killed Zombie",
+            "Summoned new Pig",
+            "Pig has the following entity data: 6.0f",
+            "Killed Pig",
+            "Replaced 1 slot(s) on enchalice with [Wooden Sword]",
+            "Summoned new Spider",
+            "Spider has the following entity data: 7.0f",
+            "Spider has the following entity data: \"minecraft:slowness\"",
+            "Spider has the following entity data: 3b",
+            "Killed Spider"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 29,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 30,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 31,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 32,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 33,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 34,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 35,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 36,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 37,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:wooden_sword",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "equipment": [],
+      "entity_data": [
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 6.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 3.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 0,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 8.684
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 6.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:spider",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 16.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:spider",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 16.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:spider",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 7.0
+            },
+            {
+              "index": 10,
+              "kind": "other",
+              "value": "Particles([EntityEffect(ColorParticle { color: ArgbInt(-7622688) })])"
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:spider",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        }
+      ],
+      "health": [],
+      "damage_events": [
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:pig",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:spider",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        }
+      ],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 20
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 20
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 20
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 20
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 20
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "combat_breach",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Replaced 1 slot(s) on enchalice with [Mace]",
+            "Summoned new Zombie",
+            "Zombie has the following entity data: 15.824f",
+            "Killed Zombie",
+            "Replaced 1 slot(s) on enchalice with [Mace]",
+            "Summoned new Zombie",
+            "Zombie has the following entity data: 14.924f",
+            "Killed Zombie",
+            "Replaced 1 slot(s) on enchalice with [Mace]",
+            "Summoned new Zombie",
+            "Zombie has the following entity data: 14.0f",
+            "Killed Zombie",
+            "Replaced 1 slot(s) on enchalice with [Air]"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 38,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:mace",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 39,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:mace",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 40,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:mace",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 41,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:mace",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 42,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:mace",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 43,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:mace",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 44,
+          "slot": 36,
+          "stack": null
+        }
+      ],
+      "equipment": [
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "slots": [
+            {
+              "slot": "chest",
+              "stack": {
+                "item": "minecraft:diamond_chestplate",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "slots": [
+            {
+              "slot": "chest",
+              "stack": {
+                "item": "minecraft:diamond_chestplate",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "slots": [
+            {
+              "slot": "chest",
+              "stack": {
+                "item": "minecraft:diamond_chestplate",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "slots": [
+            {
+              "slot": "chest",
+              "stack": {
+                "item": "minecraft:diamond_chestplate",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "slots": [
+            {
+              "slot": "chest",
+              "stack": {
+                "item": "minecraft:diamond_chestplate",
+                "count": 1
+              }
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "slots": [
+            {
+              "slot": "chest",
+              "stack": {
+                "item": "minecraft:diamond_chestplate",
+                "count": 1
+              }
+            }
+          ]
+        }
+      ],
+      "entity_data": [
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 15.824
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 14.924
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            },
+            {
+              "index": 15,
+              "kind": "byte",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 14.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "entries": [
+            {
+              "index": 6,
+              "kind": "pose",
+              "value": "dying"
+            },
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 0.0
+            }
+          ]
+        }
+      ],
+      "health": [],
+      "damage_events": [
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        },
+        {
+          "client": "enchalice",
+          "subject": "minecraft:zombie",
+          "damage_type": 34,
+          "cause": "enchalice",
+          "direct": "enchalice"
+        }
+      ],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 40
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 40
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 40
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "protection_cap_and_immunity",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 10.0f",
+            "enchalice has made the advancement [Cover Me with Diamonds]",
+            "Replaced 1 slot(s) on enchalice with [Diamond Boots]",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 14.8f",
+            "Replaced 1 slot(s) on enchalice with [Diamond Helmet]",
+            "Replaced 1 slot(s) on enchalice with [Diamond Chestplate]",
+            "Replaced 1 slot(s) on enchalice with [Diamond Leggings]",
+            "Replaced 1 slot(s) on enchalice with [Diamond Boots]",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 18.0f",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Diamond Boots]",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 10.0f",
+            "Replaced 1 slot(s) on enchalice with [Air]",
+            "Replaced 1 slot(s) on enchalice with [Leather Boots]",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 13.2544f",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 10.08f",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 13.2544f",
+            "Applied 1 effect(s) to enchalice",
+            "Applied 10.0 damage to enchalice",
+            "enchalice has the following entity data: 13.2544f",
+            "Replaced 1 slot(s) on enchalice with [Diamond Boots]",
+            "Applied 1 effect(s) to enchalice",
+            "Target is invulnerable to the given damage type",
+            "enchalice has the following entity data: 20.0f"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 45,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:diamond_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 46,
+          "slot": 5,
+          "stack": {
+            "item": "minecraft:diamond_helmet",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 47,
+          "slot": 6,
+          "stack": {
+            "item": "minecraft:diamond_chestplate",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 48,
+          "slot": 7,
+          "stack": {
+            "item": "minecraft:diamond_leggings",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 49,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:diamond_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 50,
+          "slot": 5,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 51,
+          "slot": 6,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 52,
+          "slot": 7,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 53,
+          "slot": 8,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 54,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:diamond_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 55,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 56,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:leather_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 57,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:leather_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 58,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:leather_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 59,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:leather_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments",
+                "minecraft:damage"
+              ],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "enchalice",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 60,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:diamond_boots",
+            "count": 1,
+            "components": {
+              "added": [
+                "minecraft:enchantments"
+              ],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "equipment": [],
+      "entity_data": [
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 11,
+              "kind": "boolean",
+              "value": true
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 14.8
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 18.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 13.2544
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 10.08
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 13.2544
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 13.2544
+            }
+          ]
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "entries": [
+            {
+              "index": 9,
+              "kind": "float",
+              "value": 20.0
+            }
+          ]
+        }
+      ],
+      "health": [],
+      "damage_events": [
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 10
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 10
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 10
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 10
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 9
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 28
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 21
+        },
+        {
+          "client": "enchalice",
+          "subject": "enchalice",
+          "damage_type": 0
+        }
+      ],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        },
+        {
+          "game_ticks": {
+            "ticks": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "leave_alice",
+      "observed": "left",
+      "inventory": [],
+      "equipment": [],
+      "entity_data": [],
+      "health": [],
+      "damage_events": []
+    }
+  ]
+}
