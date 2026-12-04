@@ -8094,6 +8094,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_vanilla_containers"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_math",
+ "mcrs_minecraft_block",
+ "mcrs_minecraft_containers",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_block",
+ "mcrs_minecraft_engine_inventory_menu",
+ "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_player",
+ "mcrs_minecraft_engine_registries",
+ "mcrs_minecraft_engine_world",
+ "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_inventory_player",
+ "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_menu_key",
+ "mcrs_minecraft_pose",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_game",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_vanilla_inventory",
+ "mcrs_minecraft_volume",
+ "mcrs_test_alloc",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
+]
+
+[[package]]
 name = "mcrs_minecraft_vanilla_death"
 version = "0.5.8"
 dependencies = [
