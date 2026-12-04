@@ -8272,6 +8272,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_vanilla_explosions"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_tasks",
+ "glam",
+ "mcrs_minecraft_block",
+ "mcrs_minecraft_collision_table",
+ "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_block",
+ "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_entity_motion",
+ "mcrs_minecraft_engine_physics",
+ "mcrs_minecraft_engine_player",
+ "mcrs_minecraft_engine_registries",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_world",
+ "mcrs_minecraft_entity",
+ "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_explosions",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_game_registries",
+ "mcrs_minecraft_particle",
+ "mcrs_minecraft_physics",
+ "mcrs_minecraft_pose",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_game",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_save",
+ "mcrs_minecraft_sound",
+ "mcrs_minecraft_volume",
+ "mcrs_test_alloc",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
+]
+
+[[package]]
 name = "mcrs_minecraft_vanilla_falling_block"
 version = "0.5.8"
 dependencies = [
