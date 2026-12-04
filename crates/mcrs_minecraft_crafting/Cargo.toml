@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_crafting"
-description = "Pure grid recipe matching, special crafts, and remainders without Bevy"
+description = "Pure grid recipe matching, special crafts, remainders, and furnace smelting rules without Bevy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
+libm.workspace = true
 
 [features]
 default = []

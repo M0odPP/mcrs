@@ -40,9 +40,11 @@ Out of scope: menu slots and click modes (`docs/spec/inventory.md`), transaction
 - **CRF-SML-001** (provenance: `black_box_confirmed`, kind: `wire`, confidence: `high`, experiment: `CRF-E1`). A `Furnace station` menu must map slot `0` to input, slot `1` to fuel, and slot `2` to output. Container data properties `0..=3` must report `Burn left`, `Burn total`, cook progress, and `Cook total`.
 - **CRF-SML-002** (provenance: `black_box_confirmed`, kind: `semantic`, confidence: `high`, experiment: `CRF-E1`). A valid recipe in slot `0` must set `Cook total` (`200` on `furnace`, `100` on `smoker` and `blast_furnace`). While `Burn left > 0` and the input stays valid, each tick must decrement `Burn left` by `1` and advance cook progress by `1`.
 - **CRF-SML-003** (provenance: `black_box_confirmed`, kind: `semantic`, confidence: `high`, experiment: `CRF-E1`). When `Burn left` hits `0` without fuel re-ignition, cook progress must decay by `2` per tick down to `0` on that tick (`100 -> 98 -> 96 -> 94`).
+- **CRF-SML-004** (provenance: `documentation`, kind: `semantic`, confidence: `medium`). When slot `0` has no valid recipe or slot `2` cannot merge output, fuel must not ignite. In that state, cook progress must reset to `0` while `Burn left` still decrements by `1`.
 - **CRF-FUL-001** (provenance: `black_box_confirmed`, kind: `semantic`, confidence: `high`, experiment: `CRF-E1`). Fuel ignition must consume `1` fuel from slot `1` and set `Burn left = Burn total`. On `smoker` and `blast_furnace`, `Burn total` must halve base fuel burn duration (`stick`: `100` to `50`; `coal` or `charcoal`: `1600` to `800`).
 - **CRF-FUL-002** (provenance: `black_box_confirmed`, kind: `semantic`, confidence: `high`, experiment: `CRF-E1`). On a `1 -> 0` `Burn left` transition with a valid recipe and fuel in slot `1`, re-ignition must occur on that tick with zero cook decay. Ignition of `lava_bucket` (`Burn total = 20000`) must leave `bucket` in slot `1`, and `wet_sponge` completion must turn `bucket` into `water_bucket`.
 - **CRF-EXP-001** (provenance: `black_box_confirmed`, kind: `semantic`, confidence: `high`, experiment: `CRF-E1`). Output extraction from `furnace` slot `2` must grant player experience (`1` for one `gold_ore`) and clear `RecipesUsed` on the block entity.
+- **CRF-EXP-002** (provenance: `documentation`, kind: `semantic`, confidence: `medium`). Each `RecipesUsed` entry must multiply craft count by recipe experience. Extraction must award the integer floor and add `1` when a uniform random draw in `[0, 1)` falls below the fraction.
 
 ## 3. Experiments
 
@@ -52,7 +54,7 @@ Out of scope: menu slots and click modes (`docs/spec/inventory.md`), transaction
   3. Open a `crafting_table` and craft shifted `torch`, mirrored `oak_stairs`, `red_shulker_box`, dyed `leather_helmet`, repaired `iron_pickaxe`, `cake`, and `sugar`.
   4. Freeze ticks, then smelt `gold_ore` and `wet_sponge` with `stick`, `coal`, `charcoal`, and `lava_bucket` across all three `Furnace station` blocks.
   5. Extract `gold_ingot`, query `XpTotal` and `RecipesUsed`, and save player data.
-  - Result: recipe book packets, slot packets, NBT components, ticks, and experience match all rules backed by `CRF-E1` (`CRF-SHP-003`, `CRF-TRN-002`, `CRF-SPC-002` are documentation rules).
+  - Result: recipe book packets, slot packets, NBT components, ticks, and experience match all `CRF-E1` rules. Rules `CRF-SHP-003`, `CRF-TRN-002`, `CRF-SPC-002`, `CRF-SML-004`, and `CRF-EXP-002` are documentation rules.
 
 ## 4. Unresolved
 

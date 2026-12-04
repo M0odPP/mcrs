@@ -5288,6 +5288,7 @@ name = "mcrs_minecraft_crafting"
 version = "0.5.8"
 dependencies = [
  "bevy_ecs",
+ "libm",
  "mcrs_test_alloc",
 ]
 
